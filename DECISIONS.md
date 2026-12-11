@@ -80,6 +80,31 @@ reason is given so you know what changes if you do.
 - **Outdoor backdrop is a generated out-of-focus garden.** It is a flat
   backdrop, so it does not shift as the camera moves.
 
+## Realism pass (in progress)
+
+Showkot's direction: renders must look real, with the book placed in
+beautiful real places (outdoors, a café, a lakeside seat) that people can
+explore.
+
+- **Approach: real photographed places, not hand-built sets.** A 360° photo
+  of an actual location is used both as what you see behind the book and as
+  the light that falls on it, so the book picks up that place's real colour,
+  direction and softness of light, and the view can still be orbited.
+- **First step shipped:** desk, bookstore, reading nook and outdoor are now
+  lit by small captures of real places (Poly Haven, CC0, via the
+  `@pmndrs/assets` package), loaded on demand.
+- **What is still missing:** those captures are only 512 px wide, enough for
+  light but far too soft to show as a place. Sharp backdrops need the full
+  resolution originals, which the build environment is not allowed to
+  download yet.
+- **Studio, floating and shelf keep neutral generated lighting.** The studio
+  capture put a grey sheen across the cover, and colour accuracy matters more
+  there.
+- **Planned once assets are reachable:** high-resolution places with the
+  ground projected so the book sits on the real table or bench; scanned wood,
+  stone and cloth; depth-of-field; bevelled edges; and a slower
+  physically-accurate final render at download time on capable devices.
+
 ## Not yet verified
 
 - Whether "Bookstage" clashes with an existing product name.

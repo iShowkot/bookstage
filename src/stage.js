@@ -2,7 +2,38 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { SCENES, defaultsFor } from './scenes.js';
+
+// Real photographed lighting. Each file is a small 360° capture of an actual
+// place (from Poly Haven, CC0, repackaged by @pmndrs/assets), loaded only
+// when a scene first needs it.
+const ENVS = {
+  studio: () => import('@pmndrs/assets/hdri/studio.exr'),
+  apartment: () => import('@pmndrs/assets/hdri/apartment.exr'),
+  lobby: () => import('@pmndrs/assets/hdri/lobby.exr'),
+  hall: () => import('@pmndrs/assets/hdri/hall.exr'),
+  park: () => import('@pmndrs/assets/hdri/park.exr'),
+  forest: () => import('@pmndrs/assets/hdri/forest.exr'),
+  sunset: () => import('@pmndrs/assets/hdri/sunset.exr'),
+  dawn: () => import('@pmndrs/assets/hdri/dawn.exr'),
+  city: () => import('@pmndrs/assets/hdri/city.exr'),
+  venice: () => import('@pmndrs/assets/hdri/venice.exr'),
+  esplanade: () => import('@pmndrs/assets/hdri/esplanade.exr'),
+};
+const envCache = new Map();
+function loadEnv(name) {
+  if (!envCache.has(name)) {
+    envCache.set(
+      name,
+      ENVS[name]().then((m) => new EXRLoader().loadAsync(m.default)).then((t) => {
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        return t;
+      })
+    );
+  }
+  return envCache.get(name);
+}
 
 const FOV = 22;
 
@@ -52,7 +83,8 @@ export class Stage {
 
     const scene = (this.scene = new THREE.Scene());
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    // Shown for the moment it takes the photographed lighting to arrive.
+    this.fallbackEnv = scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 60);
@@ -130,6 +162,23 @@ export class Stage {
     this.applyShadow();
     this.arrange();
     this.frame();
+    this.ready = this.applyEnv(id);
+    return this.ready;
+  }
+
+  async applyEnv(id) {
+    const def = SCENES[id];
+    try {
+      const tex = def.env ? await loadEnv(def.env) : this.fallbackEnv;
+      if (this.sceneId !== id) return; // the writer moved on while it loaded
+      this.scene.environment = tex;
+      this.scene.environmentRotation.y = (def.envTurn || 0) * D2R;
+      this.scene.backgroundRotation.y = (def.envTurn || 0) * D2R;
+      this.applyBackground();
+    } catch {
+      this.scene.environment = this.fallbackEnv;
+    }
+    this.dirty = true;
   }
 
   setOption(id, value) {
@@ -146,9 +195,12 @@ export class Stage {
 
   applyBackground() {
     const old = this.scene.background;
-    const bg = this.def.background(this.opts);
+    const real = this.def.envBackdrop && this.scene.environment !== this.fallbackEnv;
+    const bg = real ? this.scene.environment : this.def.background(this.opts);
     this.scene.background = typeof bg === 'string' ? new THREE.Color(bg) : bg;
-    if (old?.isTexture) old.dispose();
+    this.scene.backgroundBlurriness = real ? this.def.envBackdrop.blur : 0;
+    this.scene.backgroundIntensity = real ? this.def.envBackdrop.gain : 1;
+    if (old?.isTexture && old !== bg && old.mapping !== THREE.EquirectangularReflectionMapping) old.dispose();
     this.dirty = true;
   }
 

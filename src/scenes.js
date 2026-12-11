@@ -281,6 +281,8 @@ export const SCENES = {
   },
 
   desk: {
+    env: 'apartment',
+    envTurn: 60,
     options: [WOOD_OPTION('table', 'optTable', 'oak'), { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[0], values: WALLS }],
     light: { az: -50, el: 52, intensity: 2.9, colour: '#fff3e2', env: 0.5, radius: 4, map: 1024, shadow: 0 },
     camera: { az: -16, el: 40, k: 1.0, polar: [18, 78], azRange: [-60, 60] },
@@ -374,6 +376,7 @@ export const SCENES = {
   },
 
   store: {
+    env: 'hall',
     options: [WOOD_OPTION('table', 'optTable', 'white'), { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[6], values: WALLS }],
     light: { az: 35, el: 60, intensity: 2.8, colour: '#fff6ea', env: 0.6, radius: 5, map: 1024, shadow: 0 },
     camera: { az: 14, el: 20, k: 1.0, polar: [30, 86], azRange: [-65, 65] },
@@ -413,6 +416,8 @@ export const SCENES = {
   },
 
   nook: {
+    env: 'sunset',
+    envTurn: -40,
     options: [{ id: 'fabric', label: 'optFabric', type: 'swatch', default: '#d9cdb8', values: ['#d9cdb8', '#c79a3e', '#93a086', '#b86a4b', '#7a8ea3', '#4a4744'] }],
     light: { az: -62, el: 38, intensity: 3.1, colour: '#ffd9ae', env: 0.32, radius: 5, map: 1024, shadow: 0 },
     camera: { az: 12, el: 50, k: 1.0, polar: [14, 66], azRange: [-70, 70] },
@@ -476,6 +481,9 @@ export const SCENES = {
   },
 
   outdoor: {
+    env: 'park',
+    envTurn: 30,
+    envBackdrop: { blur: 0.22, gain: 0.9 },
     options: [{ id: 'bench', label: 'optBench', type: 'swatch', default: '#9c7a55', values: ['#9c7a55', '#8d8a82', '#3f6b4a', '#e4e1d8', '#5b4030'] }],
     light: { az: 55, el: 46, intensity: 4.2, colour: '#fff1d6', env: 0.85, radius: 2.5, map: 1024, shadow: 0 },
     camera: { az: -20, el: 38, k: 1.05, polar: [20, 74], azRange: [-65, 65] },
