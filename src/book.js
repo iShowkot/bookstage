@@ -1,7 +1,15 @@
 // The book as a real object. Built from the trim size and page count, so the
 // spine is exactly as thick as the printed book will be. All units are metres.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makePageEdge } from './textures.js';
+
+// How the printed surface catches light.
+const FINISHES = {
+  matte: { roughness: 0.62, clearcoat: 0, clearcoatRoughness: 0.5 },
+  gloss: { roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.1 },
+  soft: { roughness: 0.92, clearcoat: 0, clearcoatRoughness: 0.5 },
+};
 
 // Thickness of one page (one side of a leaf). Figures follow the spine-width
 // formulas print-on-demand services publish: 0.0025 in for cream, 0.002252 in
@@ -52,10 +60,8 @@ export function buildBook(spec, art, renderer) {
     keep(
       new THREE.MeshPhysicalMaterial({
         map: keep(tex(canvas, renderer)),
-        roughness: 0.46,
         metalness: 0,
-        clearcoat: 0.12,
-        clearcoatRoughness: 0.5,
+        ...FINISHES[spec.finish || 'matte'],
       })
     );
   const plain = (colour, roughness = 0.85) =>
@@ -96,8 +102,11 @@ export function buildBook(spec, art, renderer) {
   const bw = w + o;
   const bh = h + o * 2;
   const bx = o / 2;
-  add(new THREE.BoxGeometry(bw, bh, c), [edge, edge, edge, edge, front, inside], bx, 0, T / 2 + c / 2);
-  add(new THREE.BoxGeometry(bw, bh, c), [edge, edge, edge, edge, inside, back], bx, 0, -T / 2 - c / 2);
+  // Case boards have softly rounded edges where the cover material wraps
+  // over them; a paperback's cut card stays crisp.
+  const board = () => (format === 'hardcover' ? new RoundedBoxGeometry(bw, bh, c, 3, c * 0.38) : new THREE.BoxGeometry(bw, bh, c));
+  add(board(), [edge, edge, edge, edge, front, inside], bx, 0, T / 2 + c / 2);
+  add(board(), [edge, edge, edge, edge, inside, back], bx, 0, -T / 2 - c / 2);
   // Spine.
   add(new THREE.BoxGeometry(c, bh, T + c * 2), [inside, spine, edge, edge, turn, turn], -w / 2 - c / 2, 0, 0);
 

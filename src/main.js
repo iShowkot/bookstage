@@ -43,6 +43,7 @@ const state = {
   heightMm: 216,
   pages: 280,
   paper: 'cream',
+  finish: 'matte',
   title: 'The Long Monsoon',
   author: 'Your Name Here',
   front: makeSampleCover(),
@@ -67,6 +68,7 @@ const spec = () => ({
   height: state.heightMm / 1000,
   pages: state.pages,
   paper: state.paper,
+  finish: state.finish,
 });
 
 function rebuild() {
@@ -230,6 +232,7 @@ function initControls() {
   $('#author').addEventListener('input', (e) => ((state.author = e.target.value), rebuildSoon()));
   group('format', () => state.format, (v) => ((state.format = v), rebuild(), stage.frame()));
   group('paper', () => state.paper, (v) => ((state.paper = v), rebuild()));
+  group('finish', () => state.finish, (v) => ((state.finish = v), rebuild()));
 
   const trim = $('#trim');
   TRIMS.forEach(([name], i) => trim.add(new Option(name, i)));

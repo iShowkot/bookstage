@@ -105,6 +105,13 @@ explore.
   stone and cloth; depth-of-field; bevelled edges; and a slower
   physically-accurate final render at download time on capable devices.
 
+- **Cover finish** (matte, gloss, soft touch) changes how the printed
+  surface catches light. Matte is the default because it shows colour most
+  faithfully.
+- **Hardcover boards now have rounded edges.** The spine is still flat.
+- **The invitation card shrinks to a button on a narrow stage** so it no
+  longer covers the book.
+
 ## Not yet verified
 
 - Whether "Bookstage" clashes with an existing product name.
