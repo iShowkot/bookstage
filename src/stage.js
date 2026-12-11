@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { SCENES, defaultsFor } from './scenes.js';
+import { placeById, placeFile, placesManifest } from './places.js';
 
 // Real photographed lighting. Each file is a small 360° capture of an actual
 // place (from Poly Haven, CC0, repackaged by @pmndrs/assets), loaded only
@@ -35,7 +37,172 @@ function loadEnv(name) {
   return envCache.get(name);
 }
 
+const D2R = Math.PI / 180;
 const FOV = 22;
+
+// Read the light out of a 360° capture: where the brightest source is, how
+// much of the light it accounts for, and how bright the place is overall.
+// That lets any place cast a believable shadow and sit at a sensible exposure
+// without hand-tuning each one.
+function readLight(tex) {
+  const { data, width: W, height: H } = tex.image;
+  const val = tex.type === THREE.HalfFloatType ? THREE.DataUtils.fromHalfFloat : (x) => x;
+  const BW = 64;
+  const BH = 32;
+  const sum = new Float32Array(BW * BH * 3);
+  const n = new Uint32Array(BW * BH);
+  const step = Math.max(1, Math.round(W / 1024));
+  for (let y = 0; y < H; y += step) {
+    const row = Math.min(BH - 1, Math.floor(((tex.flipY ? y : H - 1 - y) / H) * BH)); // 0 = straight up
+    for (let x = 0; x < W; x += step) {
+      const i = (y * W + x) * 4;
+      const b = row * BW + Math.min(BW - 1, Math.floor((x / W) * BW));
+      sum[b * 3] += val(data[i]);
+      sum[b * 3 + 1] += val(data[i + 1]);
+      sum[b * 3 + 2] += val(data[i + 2]);
+      n[b]++;
+    }
+  }
+  const lum = new Float32Array(BW * BH);
+  for (let b = 0; b < BW * BH; b++) {
+    const k = 1 / Math.max(1, n[b]);
+    sum[b * 3] *= k;
+    sum[b * 3 + 1] *= k;
+    sum[b * 3 + 2] *= k;
+    lum[b] = 0.2126 * sum[b * 3] + 0.7152 * sum[b * 3 + 1] + 0.0722 * sum[b * 3 + 2];
+  }
+  const el = (row) => (0.5 - (row + 0.5) / BH) * Math.PI;
+  const dirOf = (row, col) => {
+    const phi = ((col + 0.5) / BW - 0.5) * 2 * Math.PI;
+    const e = el(row);
+    return new THREE.Vector3(Math.cos(e) * Math.cos(phi), Math.sin(e), Math.cos(e) * Math.sin(phi));
+  };
+
+  // Overall brightness, ignoring the few blinding patches (the sun, a bare
+  // bulb) that would otherwise drag the exposure down.
+  const cap = [...lum].sort((a, b) => a - b)[Math.floor(lum.length / 2)] * 6 || 1;
+  let total = 0;
+  let ambient = 0;
+  let weight = 0;
+  const tint = [0, 0, 0];
+  for (let r = 0; r < BH; r++) {
+    const w = Math.cos(el(r));
+    for (let c = 0; c < BW; c++) {
+      const l = lum[r * BW + c];
+      total += l * w;
+      ambient += Math.min(l, cap) * w;
+      const k = (Math.min(l, cap) / Math.max(l, 1e-6)) * w;
+      for (let ch = 0; ch < 3; ch++) tint[ch] += sum[(r * BW + c) * 3 + ch] * k;
+      weight += w;
+    }
+  }
+  ambient /= weight;
+
+  // The main light: the brightest patch above the horizon.
+  let best = 0;
+  let bestL = -1;
+  for (let r = 0; r < BH / 2 - 1; r++) {
+    for (let c = 0; c < BW; c++) if (lum[r * BW + c] > bestL) [best, bestL] = [r * BW + c, lum[r * BW + c]];
+  }
+  const br = Math.floor(best / BW);
+  const bc = best % BW;
+  const dir = new THREE.Vector3();
+  const colour = new THREE.Color(0, 0, 0);
+  let patch = 0;
+  for (let r = Math.max(0, br - 1); r <= br + 1; r++) {
+    for (let k = -1; k <= 1; k++) {
+      const c = (bc + k + BW) % BW;
+      const b = r * BW + c;
+      dir.addScaledVector(dirOf(r, c), lum[b]);
+      colour.r += sum[b * 3];
+      colour.g += sum[b * 3 + 1];
+      colour.b += sum[b * 3 + 2];
+      patch += lum[b] * Math.cos(el(r));
+    }
+  }
+  dir.normalize();
+  const share = THREE.MathUtils.clamp(patch / Math.max(total, 1e-6), 0, 1); // 0 overcast .. 1 bare sun
+  const hard = THREE.MathUtils.smoothstep(share, 0.03, 0.4);
+  return {
+    az: Math.atan2(dir.x, dir.z) / D2R,
+    el: THREE.MathUtils.clamp(Math.asin(dir.y) / D2R, 24, 80),
+    exposure: THREE.MathUtils.clamp(0.7 / Math.max(ambient, 1e-4), 0.15, 8),
+    shadow: 0.2 + hard * 0.34,
+    radius: 9 - hard * 6.5,
+    share,
+    tint,
+  };
+}
+
+// White balance, as a photographer would set it on location. Open shade is
+// blue and a lamp-lit room is orange; left alone, that cast lands on the cover
+// and the writer's colours come out wrong. This returns a copy of the capture
+// with most of the cast taken out of the light. The backdrop keeps its own
+// colour, so the place still looks like itself.
+function balanced(tex, sun, strength = 0.85, calm = 0.5) {
+  const [r, g, b] = sun.tint;
+  const mean = (r + g + b) / 3 || 1;
+  const gain = [r, g, b].map((v) => THREE.MathUtils.clamp(1 + (mean / Math.max(v, 1e-6) - 1) * strength, 0.5, 2));
+  const src = tex.image.data;
+  const half = tex.type === THREE.HalfFloatType;
+  const out = new src.constructor(src.length);
+  for (let i = 0; i < src.length; i += 4) {
+    const px = [0, 1, 2].map((ch) => (half ? THREE.DataUtils.fromHalfFloat(src[i + ch]) : src[i + ch]) * gain[ch]);
+    // One overall correction cannot fix a blue sky on one side and green
+    // grass on the other, so the light is also made a little less coloured.
+    const grey = 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2];
+    for (let ch = 0; ch < 3; ch++) {
+      const v = px[ch] + (grey - px[ch]) * calm;
+      out[i + ch] = half ? THREE.DataUtils.toHalfFloat(Math.min(v, 65000)) : v;
+    }
+    out[i + 3] = src[i + 3];
+  }
+  const copy = new THREE.DataTexture(out, tex.image.width, tex.image.height, tex.format, tex.type);
+  copy.mapping = THREE.EquirectangularReflectionMapping;
+  copy.colorSpace = tex.colorSpace;
+  copy.flipY = tex.flipY;
+  copy.minFilter = copy.magFilter = THREE.LinearFilter;
+  copy.needsUpdate = true;
+  return copy;
+}
+
+// Phones and small GPUs get the smaller backdrop.
+const SMALL = () => matchMedia('(max-width: 760px)').matches || (navigator.deviceMemory || 8) <= 4;
+
+const lightCache = new Map();
+async function loadPlace(place, small) {
+  const { places } = await placesManifest();
+  if (places.includes(place.id)) {
+    try {
+      if (!lightCache.has(place.id)) {
+        lightCache.set(
+          place.id,
+          new HDRLoader().loadAsync(placeFile(place.id, 'light.hdr')).then((env) => {
+            const sun = readLight(env);
+            const light = balanced(env, sun);
+            env.dispose();
+            return { env: light, sun };
+          })
+        );
+      }
+      const [light, backdrop] = await Promise.all([
+        lightCache.get(place.id),
+        new THREE.TextureLoader().loadAsync(placeFile(place.id, small ? '2k.webp' : '4k.webp')),
+      ]);
+      backdrop.mapping = THREE.EquirectangularReflectionMapping;
+      backdrop.colorSpace = THREE.SRGBColorSpace;
+      return { id: place.id, ...light, backdrop, real: true };
+    } catch {
+      lightCache.delete(place.id);
+    }
+  }
+  // No full files here (a fresh clone, or the download failed): use the small
+  // stand-in capture for light and, heavily blurred, for the backdrop.
+  const raw = await loadEnv(place.standIn);
+  raw.userData.sun ??= readLight(raw);
+  raw.userData.balanced ??= balanced(raw, raw.userData.sun);
+  return { id: place.id, env: raw.userData.balanced, raw, sun: raw.userData.sun, backdrop: null, real: false };
+}
 
 // A soft rounded-rectangle falloff. The dark core covers the middle
 // (1 - 2 * PAD) of the texture; the plane is scaled so the core matches the
@@ -51,8 +218,6 @@ function contactTexture() {
   ctx.fillRect(S * PAD, S * PAD, S * (1 - PAD * 2), S * (1 - PAD * 2));
   return new THREE.CanvasTexture(c);
 }
-
-const D2R = Math.PI / 180;
 
 function disposeTree(root) {
   root.traverse((o) => {
@@ -121,6 +286,9 @@ export class Stage {
     scene.add(this.contacts, this.copies);
 
     this.options = {};
+    this.looks = {}; // per place: turn, background blur, brightness
+    this.place = null;
+    this.pullBack = 1; // >1 leaves room around the book (first screen)
     this.pose = 'standing';
     this.shadowOn = true;
     this.master = null;
@@ -148,6 +316,14 @@ export class Stage {
     this.set = def.build(this.opts);
     this.scene.add(this.set.group);
     this.lightAngle = def.light.az;
+    this.lightEl = def.light.el;
+    this.camera.fov = def.fov ?? FOV;
+    this.camera.updateProjectionMatrix();
+    if (def.place) this.looks[id] ??= { turn: 0, blur: 0.1, bright: 1 };
+    if (this.place && this.place.id !== def.place) {
+      this.place.backdrop?.dispose();
+      this.place = null;
+    }
     this.key.color.set(def.light.colour);
     this.key.intensity = def.light.intensity;
     this.key.shadow.radius = def.light.radius;
@@ -162,7 +338,7 @@ export class Stage {
     this.applyShadow();
     this.arrange();
     this.frame();
-    this.ready = this.applyEnv(id);
+    this.ready = def.place ? this.applyPlace(id) : this.applyEnv(id);
     return this.ready;
   }
 
@@ -181,6 +357,56 @@ export class Stage {
     this.dirty = true;
   }
 
+  get look() {
+    return this.looks[this.sceneId];
+  }
+
+  async applyPlace(id) {
+    const def = SCENES[id];
+    let got;
+    try {
+      got = await loadPlace(placeById(def.place), SMALL());
+    } catch {
+      this.scene.environment = this.fallbackEnv;
+      this.dirty = true;
+      return;
+    }
+    if (this.sceneId !== id) return got.backdrop?.dispose(); // moved on while it loaded
+    this.place?.backdrop?.dispose();
+    this.place = got;
+    this.scene.environment = got.env;
+    this.applyLook();
+  }
+
+  // Everything about a place the writer can change: which way it faces, how
+  // far out of focus it is, how bright it is.
+  applyLook() {
+    const got = this.place;
+    const look = this.look;
+    if (!got || !look) return;
+    const s = this.scene;
+    const turn = look.turn * D2R;
+    s.environmentRotation.y = s.backgroundRotation.y = turn;
+    const old = s.background;
+    s.background = got.backdrop ?? got.raw;
+    if (old?.isTexture && old !== s.background && old.mapping !== THREE.EquirectangularReflectionMapping) old.dispose();
+    // The stand-in is only 512 px wide, so it is always shown well out of focus.
+    s.backgroundBlurriness = got.real ? look.blur : Math.max(look.blur, 0.22);
+    s.backgroundIntensity = (got.backdrop ? 1 : got.sun.exposure * 0.6) * look.bright;
+    s.environmentIntensity = got.sun.exposure * look.bright;
+    this.lightAngle = got.sun.az + look.turn;
+    this.lightEl = got.sun.el;
+    this.key.shadow.radius = got.sun.radius;
+    if (this.set.catcher) this.set.catcher.material.opacity = got.sun.shadow;
+    this.placeLight();
+  }
+
+  setLook(key, value) {
+    if (!this.look) return;
+    this.look[key] = value;
+    this.applyLook();
+  }
+
   setOption(id, value) {
     this.opts[id] = value;
     this.set.apply(id, value);
@@ -194,6 +420,7 @@ export class Stage {
   }
 
   applyBackground() {
+    if (this.def.place && this.place?.id === this.def.place) return this.applyLook();
     const old = this.scene.background;
     const real = this.def.envBackdrop && this.scene.environment !== this.fallbackEnv;
     const bg = real ? this.scene.environment : this.def.background(this.opts);
@@ -206,6 +433,7 @@ export class Stage {
 
   applyShadow() {
     this.floor.visible = this.shadowOn && Boolean(this.def.shadowFloor);
+    if (this.set?.catcher) this.set.catcher.visible = this.shadowOn;
     this.contacts.visible = this.shadowOn && !this.def.noContact;
     this.key.castShadow = this.shadowOn;
     this.dirty = true;
@@ -262,7 +490,7 @@ export class Stage {
     const { c, r } = this.plan.focus;
     const centre = new THREE.Vector3(...c);
     const a = this.lightAngle * D2R;
-    const e = this.def.light.el * D2R;
+    const e = this.lightEl * D2R;
     const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
     this.key.position.copy(centre).addScaledVector(dir, r * 6);
     this.key.target.position.copy(centre);
@@ -273,6 +501,10 @@ export class Stage {
     s.near = r * 0.5;
     s.far = r * 14;
     s.updateProjectionMatrix();
+    // Keep the shadow-only floor inside what the light can see; beyond that
+    // edge the soft shadow filter draws a faint line.
+    this.floor.scale.setScalar((reach * 1.9) / 40);
+    this.floor.position.set(centre.x, 0, centre.z);
     this.dirty = true;
   }
 
@@ -287,9 +519,11 @@ export class Stage {
     const def = this.def;
     const { c, r } = this.plan.focus;
     const centre = new THREE.Vector3(...c);
-    const vFov = FOV * D2R;
+    const vFov = this.camera.fov * D2R;
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * this.camera.aspect);
-    const dist = (r / Math.sin(Math.min(vFov, hFov) / 2)) * def.camera.k;
+    // A book is taller than it is wide, so a tall narrow stage can sit closer.
+    const tall = this.camera.aspect < 0.8 && !this.plan.above ? 0.8 : 1;
+    const dist = (r / Math.sin(Math.min(vFov, hFov) / 2)) * def.camera.k * this.pullBack * tall;
     const views = { front: [0, 4], threeQuarter: [-28, 9], spine: [-62, 7], back: [180, 6], above: [-22, 52] };
     let az = def.camera.az;
     let el = def.camera.el;

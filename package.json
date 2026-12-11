@@ -7,14 +7,17 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
+    "places": "node scripts/fetch-places.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/google-sans-flex": "^5.3.5",
     "@pmndrs/assets": "^1.7.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "vite": "^8.4.2"
   }
 }

@@ -9,7 +9,8 @@ import {
   spineColourOf,
 } from './textures.js';
 import { setLanguage, t } from './i18n.js';
-import { SCENES } from './scenes.js';
+import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
+import { placeFile, placesManifest } from './places.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -59,6 +60,7 @@ const state = {
 
 setLanguage('en');
 const stage = new Stage($('#canvas'));
+stage.pullBack = 1.5; // the first screen shows the book smaller, with the place around it
 
 // ---------- the book ----------
 
@@ -95,6 +97,7 @@ function rebuild() {
   $('#spineText').hidden = ownSpine;
   $('#thin').hidden = ownSpine || !tooThin;
   refreshSlots();
+  paintThumb(front);
 }
 
 let rebuildTimer;
@@ -102,6 +105,12 @@ const rebuildSoon = () => {
   clearTimeout(rebuildTimer);
   rebuildTimer = setTimeout(rebuild, 120);
 };
+
+// The Cover button in the dock wears the current cover.
+function paintThumb(front) {
+  const c = $('#coverThumb');
+  c.getContext('2d').drawImage(front, 0, 0, c.width, c.height);
+}
 
 function refreshSlots() {
   const set = (name, mine, label) => {
@@ -112,10 +121,10 @@ function refreshSlots() {
     if (clear) clear.hidden = !mine;
   };
   const wrap = Boolean(state.wrap);
-  set('front', !state.isSample, state.isSample ? 'Sample' : '✓');
-  set('spine', Boolean(state.spine), state.spine || wrap ? '✓' : t('auto'));
-  set('back', Boolean(state.back), state.back || wrap ? '✓' : t('auto'));
-  set('wrap', wrap, wrap ? '✓' : '');
+  set('front', !state.isSample, state.isSample ? t('sample') : t('added'));
+  set('spine', Boolean(state.spine), state.spine || wrap ? t('added') : t('auto'));
+  set('back', Boolean(state.back), state.back || wrap ? t('added') : t('auto'));
+  set('wrap', wrap, wrap ? t('added') : '');
 }
 
 // Pick the trim size that fits the artwork, so nothing is ever stretched.
@@ -167,7 +176,7 @@ async function takeFile(file, slot) {
   } else {
     state[slot] = canvas;
   }
-  $('#invite').hidden = true;
+  enterTool();
   stage.controls.autoRotate = false;
   rebuild();
   stage.frame();
@@ -199,13 +208,11 @@ function syncSizeInputs() {
 const clamp = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
 
 function initControls() {
-  // Tabs
-  $$('.tabs button').forEach((tab) =>
-    tab.addEventListener('click', () => {
-      $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b === tab)));
-      $$('.pane').forEach((p) => (p.hidden = p.dataset.pane !== tab.dataset.tab));
-    })
-  );
+  // The four steps in the dock each open one sheet.
+  $$('.steps button').forEach((b) => b.addEventListener('click', () => openSheet(b.getAttribute('aria-expanded') === 'true' ? null : b.dataset.open)));
+  $('#sheetClose').addEventListener('click', () => openSheet(null));
+  addEventListener('keydown', (e) => e.key === 'Escape' && openSheet(null));
+  $('#trySample').addEventListener('click', enterTool);
 
   // Artwork slots
   const input = $('#file');
@@ -261,13 +268,15 @@ function initControls() {
   syncSizeInputs();
 
   // Scene
-  group('scene', () => stage.sceneId, (v) => {
+  buildRail();
+  paintScene = group('scene', () => stage.sceneId, (v) => {
     stage.controls.autoRotate = false;
     stage.setScene(v);
     syncScene();
   });
   group('pose', () => state.pose, (v) => ((state.pose = v), stage.setPose(v)));
   $('#light').addEventListener('input', (e) => stage.setLightAngle(e.target.valueAsNumber));
+  for (const key of ['turn', 'blur', 'bright']) $(`#${key}`).addEventListener('input', (e) => stage.setLook(key, e.target.valueAsNumber));
   $('#shadow').addEventListener('change', (e) => stage.setShadow(e.target.checked));
   syncScene();
 
@@ -293,10 +302,19 @@ function syncScene() {
   $('#views').hidden = !def.views;
   $('#poseBlock').hidden = !def.poses;
   $('#light').value = stage.lightAngle;
+  $('#lightField').hidden = Boolean(def.place);
+  $('#placeLook').hidden = !def.place;
+  if (def.place) {
+    for (const key of ['turn', 'blur', 'bright']) $(`#${key}`).value = stage.look[key];
+    const id = stage.sceneId;
+    $('#standInNote').hidden = true;
+    stage.ready.then(() => stage.sceneId === id && ($('#standInNote').hidden = stage.place?.real !== false));
+  }
+  $('.rail [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   const box = $('#sceneOptions');
   box.replaceChildren();
   for (const opt of def.options) {
-    const h = document.createElement('h2');
+    const h = document.createElement('h3');
     h.textContent = t(opt.label);
     box.append(h);
     if (opt.type === 'choice') {
@@ -387,6 +405,68 @@ async function download() {
   }
 }
 
+// ---------- first screen, dock, sheet ----------
+
+let paintScene = () => {};
+
+// Places first, then the built studio sets. Each chip wears a thumbnail of
+// the place once its files are known to be on this server.
+function buildRail() {
+  const rail = $('#rail');
+  const add = (label, ids) => {
+    const g = document.createElement('span');
+    g.className = 'group';
+    g.textContent = t(label);
+    rail.append(g);
+    for (const id of ids) {
+      const def = SCENES[id];
+      const b = document.createElement('button');
+      b.dataset.value = id;
+      const th = document.createElement('span');
+      th.className = 'th';
+      th.style.backgroundColor = def.tone || SET_TONES[id];
+      b.append(th, t(def.label || SET_LABELS[id]));
+      rail.append(b);
+    }
+  };
+  add('groupPlaces', PLACE_ORDER);
+  add('groupSets', SET_ORDER);
+  placesManifest().then(({ places }) => {
+    for (const id of places) {
+      const th = $(`.rail [data-value="${id}"] .th`);
+      if (th) th.style.backgroundImage = `url("${placeFile(id, 'thumb.webp')}")`;
+    }
+  });
+}
+const SET_LABELS = { studio: 'sceneStudio', floating: 'sceneFloating', desk: 'sceneDesk', shelf: 'sceneShelf', store: 'sceneStore', nook: 'sceneNook' };
+const SET_TONES = { studio: '#e7e3dc', floating: '#24343f', desk: '#b3936b', shelf: '#6b4530', store: '#e9e5dc', nook: '#d9cdb8' };
+
+function openSheet(name) {
+  const sheet = $('#sheet');
+  const was = !sheet.hidden;
+  sheet.hidden = !name;
+  document.body.toggleAttribute('data-sheet', Boolean(name));
+  let opener;
+  $$('.steps button').forEach((b) => {
+    const on = b.dataset.open === name;
+    if (b.getAttribute('aria-expanded') === 'true') opener = b;
+    b.setAttribute('aria-expanded', String(on));
+    if (on) $('#sheetTitle').textContent = $('span', b).textContent;
+  });
+  $$('.pane').forEach((p) => (p.hidden = p.dataset.pane !== name));
+  if (name && !was) $('#sheetClose').focus({ preventScroll: true });
+  if (!name && was) opener?.focus({ preventScroll: true });
+}
+
+// Leave the first screen for the tool.
+function enterTool() {
+  if (document.body.dataset.mode === 'tool') return;
+  document.body.dataset.mode = 'tool';
+  stage.pullBack = 1;
+  layout();
+  stage.frame();
+}
+
 // ---------- layout, drop, feedback ----------
 
 function layout() {
@@ -402,6 +482,10 @@ function layout() {
   frame.style.width = `${Math.floor(w)}px`;
   frame.style.height = `${Math.floor(h)}px`;
   stage.resize(Math.floor(w), Math.floor(h));
+  // On the first screen the words sit over the lower part of the picture, so
+  // the book is lifted clear of them.
+  if (document.body.dataset.mode === 'hero') stage.camera.setViewOffset(w, h, 0, h * (w < 520 ? 0.16 : 0.15), w, h);
+  else stage.camera.clearViewOffset();
   if (state.frame === 'free') fillSizes();
   if (STILL) stage.render();
 }
@@ -447,6 +531,12 @@ initControls();
 initDrop();
 rebuild();
 new ResizeObserver(layout).observe($('#box'));
+// The stage keeps clear of the dock and, on small screens, of the open sheet.
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--dock-h', `${$('#dock').offsetHeight}px`);
+  document.documentElement.style.setProperty('--sheet-h', `${$('#sheet').offsetHeight}px`);
+}).observe($('#dock'));
+new ResizeObserver(() => document.documentElement.style.setProperty('--sheet-h', `${$('#sheet').offsetHeight}px`)).observe($('#sheet'));
 layout();
 stage.frame();
 
@@ -456,4 +546,19 @@ $('#canvas').addEventListener('pointerdown', () => (stage.controls.autoRotate = 
 if (STILL) stage.render();
 else stage.start();
 
-window.bookstage = { stage, state, takeFile, rebuild };
+// The first screen opens in a real place, the strongest picture the tool can
+// make. It is skipped for visitors who have asked their browser to save data,
+// and never delays the first paint.
+const START = PLACE_ORDER[0];
+if (!navigator.connection?.saveData && !params.has('studio')) {
+  const go = () => {
+    if (stage.sceneId !== 'studio') return;
+    stage.setScene(START);
+    paintScene();
+    syncScene();
+  };
+  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
+  else setTimeout(go, 300);
+}
+
+window.bookstage = { stage, state, takeFile, rebuild, enterTool, openSheet };
