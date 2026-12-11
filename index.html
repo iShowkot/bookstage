@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bookstage: free 3D book mockups</title>
+    <meta name="description" content="Free, open-source 3D book mockup studio. Drop your cover, turn the book, download. Runs in your browser; your cover never leaves your device." />
+    <meta name="theme-color" content="#141413" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="mark" href="./" aria-label="Bookstage">
+        <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M9 4h13a2 2 0 0 1 2 2v22H11a2 2 0 0 1-2-2z" fill="#e8a04a"/><rect x="13" y="9" width="7" height="2" fill="#141413"/></svg>
+        <span>Bookstage</span>
+      </a>
+      <span class="tagline" data-t="tagline"></span>
+      <a class="ghost" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t="source"></a>
+    </header>
+
+    <main class="work">
+      <section class="stage" id="stage" aria-label="Stage">
+        <div class="frame" id="frame"><canvas id="canvas"></canvas></div>
+
+        <div class="views" role="group" data-t-label="view">
+          <button data-view="front" data-t="viewFront"></button>
+          <button data-view="threeQuarter" data-t="viewThree"></button>
+          <button data-view="spine" data-t="viewSpine"></button>
+          <button data-view="back" data-t="viewBack"></button>
+        </div>
+
+        <div class="invite" id="invite">
+          <button class="primary" id="pick"><span data-t="drop"></span></button>
+          <p data-t="sampleNote"></p>
+          <p class="quiet" data-t="privacy"></p>
+        </div>
+
+        <div class="overlay" id="overlay" hidden><span data-t="dropOverlay"></span></div>
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+      </section>
+
+      <aside class="panel" aria-label="Controls">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-tab="book" data-t="tabBook"></button>
+          <button role="tab" aria-selected="false" data-tab="scene" data-t="tabScene"></button>
+          <button role="tab" aria-selected="false" data-tab="export" data-t="tabExport"></button>
+        </div>
+
+        <div class="pane" data-pane="book">
+          <h2 data-t="artwork"></h2>
+          <div class="slot" data-slot="front"><span data-t="front"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
+          <div class="slot" data-slot="spine"><span data-t="spine"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" hidden>×</button></div>
+          <div class="slot" data-slot="back"><span data-t="back"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" hidden>×</button></div>
+          <div class="slot" data-slot="wrap"><span data-t="wrap"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
+          <p class="help" data-t="wrapHelp"></p>
+
+          <div id="spineText">
+            <h2 data-t="spineText"></h2>
+            <label class="field"><span data-t="title"></span><input id="title" type="text" autocomplete="off" /></label>
+            <label class="field"><span data-t="author"></span><input id="author" type="text" autocomplete="off" /></label>
+            <p class="help warn" id="thin" data-t="spineTooThin" hidden></p>
+          </div>
+
+          <h2 data-t="format"></h2>
+          <div class="seg" data-group="format">
+            <button data-value="paperback" data-t="paperback"></button>
+            <button data-value="hardcover" data-t="hardcover"></button>
+          </div>
+
+          <label class="field"><span data-t="size"></span><select id="trim"></select></label>
+          <div class="row" id="customSize" hidden>
+            <label class="field"><span data-t="width"></span><input id="w" type="number" min="60" max="400" step="1" inputmode="numeric" /></label>
+            <label class="field"><span data-t="height"></span><input id="h" type="number" min="60" max="500" step="1" inputmode="numeric" /></label>
+          </div>
+          <div class="row">
+            <label class="field"><span data-t="pages"></span><input id="pages" type="number" min="24" max="1500" step="2" inputmode="numeric" /></label>
+            <div class="field"><span data-t="paper"></span>
+              <div class="seg" data-group="paper">
+                <button data-value="cream" data-t="cream"></button>
+                <button data-value="white" data-t="white"></button>
+              </div>
+            </div>
+          </div>
+          <p class="readout"><span data-t="spineWidth"></span> <b id="spineMm"></b></p>
+        </div>
+
+        <div class="pane" data-pane="scene" hidden>
+          <h2 data-t="pose"></h2>
+          <div class="seg" data-group="pose">
+            <button data-value="standing" data-t="standing"></button>
+            <button data-value="flat" data-t="flat"></button>
+          </div>
+          <h2 data-t="backdrop"></h2>
+          <div class="swatches" id="swatches"></div>
+          <label class="field"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
+          <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
+        </div>
+
+        <div class="pane" data-pane="export" hidden>
+          <h2 data-t="frame"></h2>
+          <div class="chips" data-group="frame">
+            <button data-value="free" data-t="frameFree"></button>
+            <button data-value="square" data-t="frameSquare"></button>
+            <button data-value="portrait" data-t="framePortrait"></button>
+            <button data-value="story" data-t="frameStory"></button>
+            <button data-value="wide" data-t="frameWide"></button>
+          </div>
+          <label class="field"><span data-t="resolution"></span><select id="res"></select></label>
+          <h2 data-t="fileType"></h2>
+          <div class="seg" data-group="type">
+            <button data-value="png-clear" data-t="pngClear"></button>
+            <button data-value="png" data-t="png"></button>
+            <button data-value="jpg" data-t="jpg"></button>
+          </div>
+          <button class="primary wide" id="download"><span data-t="download"></span></button>
+        </div>
+      </aside>
+    </main>
+
+    <section class="about">
+      <h1 data-t="aboutTitle"></h1>
+      <p data-t="about1"></p>
+      <p data-t="about2"></p>
+      <p data-t="about3"></p>
+    </section>
+
+    <input id="file" type="file" accept="image/*" hidden />
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,61 @@
+# Decisions
+
+Calls made while building, newest stage last. Each one can be overruled; the
+reason is given so you know what changes if you do.
+
+## Agreed with Showkot before building
+
+| Topic | Decision |
+| --- | --- |
+| Rendering | Everything is true 3D rendered in the browser. No photo templates. |
+| Input | Front cover alone is enough. Spine and back are generated from it. Optional: own spine, own back, or a full print wrap that is sliced automatically. |
+| Formats (first release) | Paperback, hardcover, hardcover with dust jacket, tablet, phone, plus stacks, rows and series sets. |
+| Scenes | Studio, writer's desk, bookshelf, bookstore table, reading nook, floating hero, outdoor. Each scene exposes only controls that cannot break it. |
+| Downloads | PNG (transparent), PNG/JPG with scene, named size presets, turntable video with optional CC0 music, one-click launch kit zip. |
+| Support button | "Buy me a cha": SupportKori for Bangladesh, a card option for everyone else. Never shown as a gate before download. Links live in one config file. |
+| Name and home | Bookstage, `iShowkot/bookstage`, GitHub Pages, MIT. |
+| First screen | The tool is the homepage, with a sample book already on stage. |
+| Devices | Full tool on desktop, working tool on phones. Budget Android is the baseline. |
+| Languages | English, Bangla, Hindi. Detected from browser language, then timezone. No IP lookup. |
+| Look | Quiet dark studio, neutral greys only. |
+| Extras now | Finishes, foil and emboss, open-book pose, shareable setup link, saved session, series mode. |
+| Extras later | Cover A/B compare, props, embeddable viewer, box set, audiobook, e-ink reader. |
+| Not doing | AI backgrounds, accounts, cloud storage. |
+
+## Stage 1: core book, studio, export
+
+- **Vite + plain three.js, no UI framework.** The interface is small; a
+  framework would add weight budget phones pay for and a barrier for
+  contributors.
+- **Units are metres and the book is built from trim size and page count.**
+  Page thickness uses the spine formulas print-on-demand services publish
+  (0.0025 in per page cream, 0.002252 in white). Real paper stocks vary, so
+  the spine readout is a close estimate, not a printer's specification.
+- **Neutral tone mapping.** Filmic curves look more "cinematic" but shift
+  cover colours, and colour accuracy matters more here.
+- **Shadow-only floor.** The backdrop is the scene background colour and the
+  floor draws nothing but shadow. That gives a seamless sweep in any colour
+  and lets the shadow survive into a transparent PNG.
+- **Small shadow map, wide blur, plus a contact shadow.** A sharp shadow is
+  the quickest giveaway of a rendered object.
+- **Lighting is a generated room environment**, so the repo ships no
+  third-party image files yet.
+- **The sample cover is drawn in code** for the same reason.
+- **Dropping a cover sets the trim size to match its shape** (nearest preset
+  within 2%, otherwise a custom width), so artwork is never stretched.
+- **Spine text is left off under 6 mm**, the usual minimum printers set.
+- **Spine text reads top to bottom.**
+- **Images are capped at 4096 px on the long side** to protect phone memory.
+- **The stage preview has the same shape as the download**, so what is framed
+  is what is saved.
+- **Trim size list is provisional.** It has common international sizes. The
+  sizes Bangladeshi and Indian presses actually use, and Rokomari's image
+  requirements, still need to be looked up before local presets are added.
+- **Hardcover has a flat spine and square boards for now.** Rounded spine,
+  hinge groove and head bands come with the stage 3 format work.
+
+## Not yet verified
+
+- Whether "Bookstage" clashes with an existing product name.
+- Real-device performance on a budget Android phone. So far it has only been
+  run in desktop headless Chrome with software rendering.

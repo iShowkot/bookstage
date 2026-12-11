@@ -1,0 +1,19 @@
+{
+  "name": "bookstage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Free, open-source 3D book mockup studio that runs entirely in your browser.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
