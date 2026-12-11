@@ -1,0 +1,515 @@
+// The sets. Every scene is built in code from simple geometry and generated
+// textures, so the project ships no photographs or third-party models.
+//
+// A scene describes: what it is made of (build), where the book or books go
+// (arrange), how it is lit, where the camera starts and how far it may roam,
+// and the few options that are safe to change.
+import * as THREE from 'three';
+
+const D2R = Math.PI / 180;
+
+// ---------- generated textures ----------
+
+function rng(seed) {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+}
+
+function canvasTex(c, repeatX = 1, repeatY = 1) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 8;
+  return t;
+}
+
+function shade(hex, k) {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(k);
+  return '#' + c.getHexString();
+}
+
+// Long-grain wood: streaks of slightly lighter and darker tone, with a seam
+// between boards.
+function woodTexture(base, boards = 4) {
+  const S = 1024;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = rng(11);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  const bh = S / boards;
+  for (let b = 0; b < boards; b++) {
+    ctx.fillStyle = shade(base, 0.9 + rnd() * 0.2);
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(0, b * bh, S, bh);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 90; i++) {
+      const y = b * bh + rnd() * bh;
+      ctx.strokeStyle = shade(base, rnd() > 0.5 ? 0.78 : 1.14);
+      ctx.globalAlpha = 0.06 + rnd() * 0.14;
+      ctx.lineWidth = 0.6 + rnd() * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      const wob = (rnd() - 0.5) * 10;
+      ctx.bezierCurveTo(S * 0.33, y + wob, S * 0.66, y - wob, S, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = shade(base, 0.45);
+    ctx.fillRect(0, b * bh, S, 2);
+  }
+  ctx.globalAlpha = 1;
+  return c;
+}
+
+function weaveTexture(base) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = rng(5);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  const n = 8;
+  for (let y = 0; y < S; y += n) {
+    for (let x = 0; x < S; x += n) {
+      const over = ((x + y) / n) % 2 === 0;
+      ctx.fillStyle = shade(base, (over ? 1.07 : 0.9) + (rnd() - 0.5) * 0.06);
+      ctx.fillRect(x + 1, y + 1, n - 1, n - 1);
+    }
+  }
+  return c;
+}
+
+function plasterTexture(base) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = rng(3);
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? '#fff' : '#000';
+    ctx.globalAlpha = 0.007;
+    const r = 1 + rnd() * 5;
+    ctx.fillRect(rnd() * S, rnd() * S, r, r);
+  }
+  return c;
+}
+
+export function gradientTexture(top, bottom) {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 512);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// An out-of-focus garden: soft discs of leaf and sky colour.
+function gardenTexture() {
+  const W = 1024, H = 640;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const rnd = rng(21);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#cfe3e6');
+  g.addColorStop(0.45, '#9dbf8c');
+  g.addColorStop(1, '#55733f');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.filter = 'blur(14px)';
+  const tones = ['#e9f3c9', '#7fa55f', '#3f6335', '#c7dc9a', '#f6f2cf', '#5e8a4a'];
+  for (let i = 0; i < 150; i++) {
+    ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
+    ctx.globalAlpha = 0.12 + rnd() * 0.3;
+    ctx.beginPath();
+    ctx.arc(rnd() * W, H * 0.12 + rnd() * H * 0.9, 14 + rnd() * 46, 0, 7);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ---------- shared parts ----------
+
+const WOODS = {
+  oak: '#b3936b',
+  walnut: '#6b4530',
+  white: '#e9e5dc',
+  black: '#2a2826',
+};
+const WOOD_OPTION = (id, label, def = 'oak') => ({
+  id, label, type: 'swatch', default: WOODS[def], values: Object.values(WOODS),
+});
+const WALLS = ['#e8e4dc', '#d9d2c3', '#c6d0cc', '#b9c4d1', '#d7b9a6', '#7d8c86', '#3d4a52', '#26282b'];
+
+function surface(mat, w, d, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  m.receiveShadow = true;
+  return m;
+}
+
+function wall(mat, w, h, z) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(0, h / 2 - 0.5, z);
+  m.receiveShadow = true;
+  return m;
+}
+
+function woodMaterial(hex, repeatX, repeatY, boards) {
+  return new THREE.MeshStandardMaterial({
+    map: canvasTex(woodTexture(hex, boards), repeatX, repeatY),
+    roughness: 0.62,
+  });
+}
+
+function setWood(mat, hex, boards) {
+  const { x, y } = mat.map.repeat;
+  mat.map.dispose();
+  mat.map = canvasTex(woodTexture(hex, boards), x, y);
+  mat.needsUpdate = true;
+}
+
+function wallMaterial(hex) {
+  return new THREE.MeshStandardMaterial({ map: canvasTex(plasterTexture('#ffffff'), 6, 3), color: hex, roughness: 0.95 });
+}
+
+function mug(colour = '#f2efe8') {
+  const g = new THREE.Group();
+  const pts = [
+    [0.0, 0.0], [0.036, 0.0], [0.039, 0.004], [0.041, 0.09], [0.0395, 0.092],
+    [0.037, 0.09], [0.035, 0.008], [0.0, 0.006],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const ceramic = new THREE.MeshPhysicalMaterial({ color: colour, roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), ceramic);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0055, 12, 32, Math.PI * 1.25), ceramic);
+  handle.position.set(0.04, 0.048, 0);
+  handle.rotation.z = -Math.PI * 0.625;
+  const tea = new THREE.Mesh(new THREE.CircleGeometry(0.0355, 40), new THREE.MeshPhysicalMaterial({ color: '#8a4b1f', roughness: 0.08 }));
+  tea.rotation.x = -Math.PI / 2;
+  tea.position.y = 0.078;
+  g.add(body, handle, tea);
+  g.traverse((o) => o.isMesh && ((o.castShadow = true), (o.receiveShadow = true)));
+  tea.castShadow = false;
+  return g;
+}
+
+function pencil() {
+  const g = new THREE.Group();
+  const L = 0.165;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, L, 6), new THREE.MeshStandardMaterial({ color: '#d9a521', roughness: 0.45 }));
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0036, 0.016, 6), new THREE.MeshStandardMaterial({ color: '#d8b890', roughness: 0.8 }));
+  tip.position.y = L / 2 + 0.008;
+  const lead = new THREE.Mesh(new THREE.ConeGeometry(0.0012, 0.005, 6), new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.5 }));
+  lead.position.y = L / 2 + 0.0145;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 0.012, 12), new THREE.MeshStandardMaterial({ color: '#b9b9b4', roughness: 0.3, metalness: 0.8 }));
+  band.position.y = -L / 2 - 0.006;
+  const rubber = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.01, 12), new THREE.MeshStandardMaterial({ color: '#d98a86', roughness: 0.9 }));
+  rubber.position.y = -L / 2 - 0.017;
+  g.add(shaft, tip, lead, band, rubber);
+  g.traverse((o) => o.isMesh && (o.castShadow = true));
+  const lay = new THREE.Group();
+  g.rotation.z = Math.PI / 2;
+  g.position.y = 0.0034;
+  lay.add(g);
+  return lay;
+}
+
+// Anonymous neighbours for the shelf: muted cloth-bound volumes with no
+// titles, so nothing competes with the writer's book.
+const SHELF_TONES = ['#7b2f2a', '#28414f', '#c7b693', '#3b4a39', '#8a6a3f', '#1f1f22', '#a9a297', '#5c3f52', '#b0563a', '#31506b', '#d8cfb9', '#4a3a2c'];
+function shelfBooks(group, fromX, dir, count, frontZ, seed, maxH) {
+  const rnd = rng(seed);
+  let x = fromX;
+  for (let i = 0; i < count; i++) {
+    const t = 0.016 + rnd() * 0.03;
+    const h = Math.min(maxH, 0.17 + rnd() * 0.07);
+    const d = 0.115 + rnd() * 0.04;
+    const cloth = new THREE.MeshStandardMaterial({ color: SHELF_TONES[Math.floor(rnd() * SHELF_TONES.length)], roughness: 0.82 });
+    const paper = new THREE.MeshStandardMaterial({ color: '#e7dfcc', roughness: 0.95 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), [cloth, cloth, paper, paper, cloth, paper]);
+    m.position.set(x + (dir * t) / 2, h / 2, frontZ - d / 2);
+    m.castShadow = m.receiveShadow = true;
+    // The last few lean, the way a not-quite-full shelf does.
+    if (i === count - 1 && rnd() > 0.3) {
+      m.rotation.z = -dir * 0.16;
+      m.position.x += dir * h * 0.085;
+      m.position.y -= 0.002;
+    }
+    group.add(m);
+    x += dir * (t + 0.0008);
+  }
+}
+
+// ---------- scenes ----------
+
+const flat = (d, x, y, z, spin) => ({ p: [x, y + d.T / 2, z], r: [-Math.PI / 2, spin, 0] });
+
+export const SCENES = {
+  studio: {
+    shadowFloor: true,
+    views: true,
+    poses: true,
+    transparent: true,
+    options: [{ id: 'backdrop', label: 'backdrop', type: 'swatch', default: '#e7e3dc', values: ['#e7e3dc', '#ffffff', '#cfd6d4', '#e9d9c6', '#c9b8a6', '#8c9a93', '#39424a', '#1b1b1a'], custom: true }],
+    light: { az: 40, el: 58, intensity: 2.6, colour: '#ffffff', env: 0.55, radius: 10, map: 512, shadow: 0.26 },
+    camera: { az: -28, el: 9, k: 1.12, polar: [2, 89], azRange: null },
+    background: (o) => o.backdrop,
+    build: () => ({ group: new THREE.Group(), apply() {}, layout() {} }),
+    arrange(d, o, pose) {
+      if (pose === 'flat') {
+        return { books: [{ p: [0, d.T / 2, 0], r: [-Math.PI / 2, 0, 0] }], contacts: [{ x: 0, z: 0, w: d.W, d: d.H }], focus: { c: [0, d.T / 2, 0], r: Math.hypot(d.W, d.H, d.T) / 2 }, above: true };
+      }
+      return { books: [{ p: [0, d.H / 2, 0], r: [0, 0, 0] }], contacts: [{ x: 0, z: 0, w: d.W, d: d.T }], focus: { c: [0, d.H / 2, 0], r: Math.hypot(d.W, d.H, d.T) / 2 } };
+    },
+  },
+
+  desk: {
+    options: [WOOD_OPTION('table', 'optTable', 'oak'), { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[0], values: WALLS }],
+    light: { az: -50, el: 52, intensity: 2.9, colour: '#fff3e2', env: 0.5, radius: 4, map: 1024, shadow: 0 },
+    camera: { az: -16, el: 40, k: 1.0, polar: [18, 78], azRange: [-60, 60] },
+    background: (o) => o.wall,
+    build(o) {
+      const group = new THREE.Group();
+      const top = woodMaterial(o.table, 5, 3.4, 4);
+      const wallMat = wallMaterial(o.wall);
+      group.add(surface(top, 7, 3.6, 0, 0, 1.25), wall(wallMat, 9, 4, -0.55));
+      const cup = mug();
+      const pen = pencil();
+      group.add(cup, pen);
+      return {
+        group,
+        apply(id, v) {
+          if (id === 'table') setWood(top, v, 4);
+          if (id === 'wall') wallMat.color.set(v);
+        },
+        layout(d) {
+          cup.position.set(d.W / 2 + 0.085, 0, -d.H / 2 + 0.04);
+          cup.rotation.y = 0.6;
+          pen.position.set(-d.W / 2 - 0.07, 0, 0.03);
+          pen.rotation.y = 1.18;
+        },
+      };
+    },
+    arrange(d) {
+      return {
+        books: [flat(d, 0, 0, 0, 0.2)],
+        contacts: [{ x: 0, z: 0, w: d.W, d: d.H, rot: 0.2 }],
+        focus: { c: [0.02, 0, -0.01], r: Math.hypot(d.W, d.H) / 2 + 0.07 },
+      };
+    },
+  },
+
+  shelf: {
+    options: [
+      { id: 'display', label: 'optDisplay', type: 'choice', default: 'face', values: [['face', 'optFaceOut'], ['spine', 'optSpineOut']] },
+      WOOD_OPTION('wood', 'optShelf', 'walnut'),
+      { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[1], values: WALLS },
+    ],
+    light: { az: 28, el: 50, intensity: 2.3, colour: '#fff1dc', env: 0.6, radius: 5, map: 1024, shadow: 0 },
+    camera: { az: -14, el: 5, k: 1.2, polar: [62, 93], azRange: [-42, 42] },
+    background: (o) => o.wall,
+    build(o) {
+      const group = new THREE.Group();
+      const wood = woodMaterial(o.wood, 3, 0.4, 2);
+      const wallMat = wallMaterial(o.wall);
+      const board = (y) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(5, 0.028, 0.26), wood);
+        m.position.set(0, y - 0.014, -0.07);
+        m.castShadow = m.receiveShadow = true;
+        return m;
+      };
+      const lower = board(0);
+      const upper = board(0.4);
+      const back = wall(wallMat, 9, 4, -0.2);
+      const neighbours = new THREE.Group();
+      group.add(lower, upper, back, neighbours);
+      return {
+        group,
+        apply(id, v) {
+          if (id === 'wood') setWood(wood, v, 2);
+          if (id === 'wall') wallMat.color.set(v);
+        },
+        layout(d, opts) {
+          const gap = Math.max(d.H + 0.07, 0.3);
+          upper.position.y = gap + 0.014 + 0.028;
+          neighbours.clear();
+          const half = opts.display === 'spine' ? d.T / 2 + 0.001 : d.W / 2 + 0.035;
+          shelfBooks(neighbours, half, 1, 16, 0.045, 31, gap - 0.03);
+          shelfBooks(neighbours, -half, -1, 16, 0.045, 77, gap - 0.03);
+        },
+      };
+    },
+    arrange(d, o) {
+      if (o.display === 'spine') {
+        return {
+          books: [{ p: [0, d.H / 2, 0.045 - d.W / 2], r: [0, Math.PI / 2, 0] }],
+          contacts: [],
+          focus: { c: [0, d.H / 2, 0.04], r: d.H * 0.62 },
+        };
+      }
+      const lean = 0.1;
+      return {
+        books: [{ p: [0, (d.H / 2) * Math.cos(lean) + (d.T / 2) * Math.sin(lean), -0.02], r: [-lean, 0, 0] }],
+        contacts: [{ x: 0, z: -0.02, w: d.W, d: d.T + 0.02 }],
+        focus: { c: [0, d.H / 2, 0], r: Math.hypot(d.W, d.H) / 2 + 0.03 },
+      };
+    },
+  },
+
+  store: {
+    options: [WOOD_OPTION('table', 'optTable', 'white'), { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[6], values: WALLS }],
+    light: { az: 35, el: 60, intensity: 2.8, colour: '#fff6ea', env: 0.6, radius: 5, map: 1024, shadow: 0 },
+    camera: { az: 14, el: 20, k: 1.0, polar: [30, 86], azRange: [-65, 65] },
+    background: (o) => o.wall,
+    build(o) {
+      const group = new THREE.Group();
+      const top = woodMaterial(o.table, 5, 4, 5);
+      const wallMat = wallMaterial(o.wall);
+      group.add(surface(top, 8, 5, 0, 0, 1), wall(wallMat, 12, 5, -1.5));
+      return {
+        group,
+        apply(id, v) {
+          if (id === 'table') setWood(top, v, 5);
+          if (id === 'wall') wallMat.color.set(v);
+        },
+        layout() {},
+      };
+    },
+    arrange(d) {
+      const n = Math.max(3, Math.min(7, Math.round(0.07 / d.T)));
+      const sx = -d.W * 0.5;
+      const jitter = [0.05, -0.03, 0.02, -0.06, 0.04, -0.02, 0.03];
+      const books = [];
+      for (let i = 0; i < n; i++) books.push({ p: [sx + jitter[i] * 0.05, d.T / 2 + i * d.T * 1.01, 0.03], r: [-Math.PI / 2, 0.12 + jitter[i], 0] });
+      const ux = d.W * 0.62;
+      books.push({ p: [ux, d.H / 2, -d.H * 0.32], r: [0, -0.32, 0] });
+      const top = Math.max(d.H, n * d.T);
+      return {
+        books,
+        contacts: [
+          { x: sx, z: 0.03, w: d.W, d: d.H, rot: 0.12 },
+          { x: ux, z: -d.H * 0.32, w: d.W, d: d.T, rot: -0.32 },
+        ],
+        focus: { c: [0.03, top * 0.42, -0.04], r: Math.hypot(d.W * 2.3, top, d.H) / 2 },
+      };
+    },
+  },
+
+  nook: {
+    options: [{ id: 'fabric', label: 'optFabric', type: 'swatch', default: '#d9cdb8', values: ['#d9cdb8', '#c79a3e', '#93a086', '#b86a4b', '#7a8ea3', '#4a4744'] }],
+    light: { az: -62, el: 38, intensity: 3.1, colour: '#ffd9ae', env: 0.32, radius: 5, map: 1024, shadow: 0 },
+    camera: { az: 12, el: 50, k: 1.0, polar: [14, 66], azRange: [-70, 70] },
+    background: (o) => shade(o.fabric, 0.42),
+    build(o) {
+      const group = new THREE.Group();
+      const cloth = new THREE.MeshStandardMaterial({ map: canvasTex(weaveTexture('#ffffff'), 90, 90), color: o.fabric, roughness: 1 });
+      // A blanket is never flat: low rolling folds, flattened where the book rests.
+      const geo = new THREE.PlaneGeometry(5, 5, 180, 180);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const r = Math.hypot(x, y);
+        const calm = THREE.MathUtils.smoothstep(r, 0.16, 0.42);
+        const z = (Math.sin(x * 9 + y * 4) * 0.009 + Math.sin(y * 13 - x * 5) * 0.006 + Math.sin(x * 23) * 0.002) * calm;
+        pos.setZ(i, z - 0.0005);
+      }
+      geo.computeVertexNormals();
+      const blanket = new THREE.Mesh(geo, cloth);
+      blanket.rotation.x = -Math.PI / 2;
+      blanket.receiveShadow = true;
+      const cup = mug('#e9e2d4');
+      group.add(blanket, cup);
+      return {
+        group,
+        apply(id, v) {
+          if (id === 'fabric') cloth.color.set(v);
+        },
+        layout(d) {
+          cup.position.set(-d.W / 2 - 0.075, 0.002, -d.H / 2 + 0.02);
+          cup.rotation.y = 2.4;
+        },
+      };
+    },
+    arrange(d) {
+      return {
+        books: [flat(d, 0, 0, 0, -0.28)],
+        contacts: [{ x: 0, z: 0, w: d.W, d: d.H, rot: -0.28 }],
+        focus: { c: [-0.02, 0, -0.01], r: Math.hypot(d.W, d.H) / 2 + 0.06 },
+      };
+    },
+  },
+
+  floating: {
+    views: true,
+    transparent: true,
+    noContact: true,
+    options: [{ id: 'backdrop', label: 'backdrop', type: 'swatch', default: '#24343f', values: ['#24343f', '#7a2d2a', '#c9793c', '#e6d9c3', '#5d7a63', '#3c3558', '#e9e9e6', '#161616'], custom: true }],
+    light: { az: 35, el: 50, intensity: 2.8, colour: '#ffffff', env: 0.6, radius: 10, map: 512, shadow: 0 },
+    camera: { az: 0, el: 2, k: 1.2, polar: [20, 160], azRange: null },
+    background: (o) => gradientTexture(shade(o.backdrop, 1.18), shade(o.backdrop, 0.62)),
+    build: () => ({ group: new THREE.Group(), apply() {}, layout() {} }),
+    arrange(d) {
+      return {
+        books: [{ p: [0, 0, 0], r: [-0.14, -0.52, 0.1] }],
+        contacts: [],
+        focus: { c: [0, 0, 0], r: Math.hypot(d.W, d.H, d.T) / 2 },
+      };
+    },
+  },
+
+  outdoor: {
+    options: [{ id: 'bench', label: 'optBench', type: 'swatch', default: '#9c7a55', values: ['#9c7a55', '#8d8a82', '#3f6b4a', '#e4e1d8', '#5b4030'] }],
+    light: { az: 55, el: 46, intensity: 4.2, colour: '#fff1d6', env: 0.85, radius: 2.5, map: 1024, shadow: 0 },
+    camera: { az: -20, el: 38, k: 1.05, polar: [20, 74], azRange: [-65, 65] },
+    background: () => gardenTexture(),
+    build(o) {
+      const group = new THREE.Group();
+      const wood = woodMaterial(o.bench, 2, 0.25, 1);
+      const slats = 7;
+      const sw = 0.085;
+      const gap = 0.012;
+      for (let i = 0; i < slats; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.024, sw), wood);
+        m.position.set(0, -0.012, (i - (slats - 1) / 2) * (sw + gap));
+        m.castShadow = m.receiveShadow = true;
+        group.add(m);
+      }
+      return {
+        group,
+        apply(id, v) {
+          if (id === 'bench') setWood(wood, v, 1);
+        },
+        layout() {},
+      };
+    },
+    arrange(d) {
+      return {
+        books: [flat(d, 0, 0, 0, 0.3)],
+        contacts: [{ x: 0, z: 0, w: d.W, d: d.H, rot: 0.3 }],
+        focus: { c: [0, 0, 0], r: Math.hypot(d.W, d.H) / 2 + 0.03 },
+      };
+    },
+  },
+};
+
+export const SCENE_ORDER = ['studio', 'desk', 'shelf', 'store', 'nook', 'floating', 'outdoor'];
+export const defaultsFor = (id) => Object.fromEntries(SCENES[id].options.map((o) => [o.id, o.default]));
+export { D2R };

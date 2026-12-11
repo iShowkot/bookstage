@@ -21,9 +21,18 @@
 
     <main class="work">
       <section class="stage" id="stage" aria-label="Stage">
-        <div class="frame" id="frame"><canvas id="canvas"></canvas></div>
+        <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas"></canvas></div></div>
+        <nav class="strip" data-group="scene" data-t-label="tabScene">
+          <button data-value="studio" data-t="sceneStudio"></button>
+          <button data-value="desk" data-t="sceneDesk"></button>
+          <button data-value="shelf" data-t="sceneShelf"></button>
+          <button data-value="store" data-t="sceneStore"></button>
+          <button data-value="nook" data-t="sceneNook"></button>
+          <button data-value="floating" data-t="sceneFloating"></button>
+          <button data-value="outdoor" data-t="sceneOutdoor"></button>
+        </nav>
 
-        <div class="views" role="group" data-t-label="view">
+        <div class="views" id="views" role="group" data-t-label="view">
           <button data-view="front" data-t="viewFront"></button>
           <button data-view="threeQuarter" data-t="viewThree"></button>
           <button data-view="spine" data-t="viewSpine"></button>
@@ -86,13 +95,14 @@
         </div>
 
         <div class="pane" data-pane="scene" hidden>
-          <h2 data-t="pose"></h2>
-          <div class="seg" data-group="pose">
-            <button data-value="standing" data-t="standing"></button>
-            <button data-value="flat" data-t="flat"></button>
+          <div id="poseBlock">
+            <h2 data-t="pose"></h2>
+            <div class="seg" data-group="pose">
+              <button data-value="standing" data-t="standing"></button>
+              <button data-value="flat" data-t="flat"></button>
+            </div>
           </div>
-          <h2 data-t="backdrop"></h2>
-          <div class="swatches" id="swatches"></div>
+          <div id="sceneOptions"></div>
           <label class="field"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
           <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
         </div>

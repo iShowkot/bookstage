@@ -54,6 +54,32 @@ reason is given so you know what changes if you do.
 - **Hardcover has a flat spine and square boards for now.** Rounded spine,
   hinge groove and head bands come with the stage 3 format work.
 
+## Stage 2: seven scenes
+
+- **Every scene is built in code**: generated wood, cloth and plaster
+  textures, a lathe-turned mug, a pencil, anonymous shelf neighbours. No
+  photographs or downloaded models, so there is nothing to license.
+- **Honest state of realism:** the scenes read as clean 3D illustration, not
+  as photographs. The biggest gains still available are real scanned
+  materials and image-based lighting (CC0 sets from Poly Haven would fit the
+  licence), depth-of-field blur, and bevelled book edges. The build
+  environment could not download those assets, so they are not in yet.
+- **Each scene exposes only safe options**: surface and wall colours, and on
+  the shelf whether the book faces out or sits spine-out. Pose buttons and the
+  Front/Angle/Spine/Back views appear only where they make sense (studio,
+  floating).
+- **Camera travel is limited per scene** so nobody can orbit past the edge of
+  a set or under a table.
+- **Scene picker is a row of named buttons under the stage.** Thumbnails that
+  show the writer's own cover in each scene are planned; rendering seven
+  previews on every change is too heavy for the baseline phone without care.
+- **Shelf neighbours carry no titles** so nothing competes with the book.
+- **Bookstore stack height adapts** to the book's thickness (3 to 7 copies).
+- **Transparent PNG is offered only in studio and floating.** Elsewhere the
+  file is saved with its background and the tool says so.
+- **Outdoor backdrop is a generated out-of-focus garden.** It is a flat
+  backdrop, so it does not shift as the camera moves.
+
 ## Not yet verified
 
 - Whether "Bookstage" clashes with an existing product name.

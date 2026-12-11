@@ -9,6 +9,7 @@ import {
   spineColourOf,
 } from './textures.js';
 import { setLanguage, t } from './i18n.js';
+import { SCENES } from './scenes.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -34,8 +35,6 @@ const FRAMES = {
   story: { aspect: 9 / 16, sizes: [1920, 2560, 3840] },
   wide: { aspect: 16 / 9, sizes: [1920, 2560, 3840] },
 };
-
-const BACKDROPS = ['#e7e3dc', '#ffffff', '#cfd6d4', '#e9d9c6', '#c9b8a6', '#8c9a93', '#39424a', '#1b1b1a'];
 
 const state = {
   format: 'paperback',
@@ -259,25 +258,15 @@ function initControls() {
   syncSizeInputs();
 
   // Scene
-  group('pose', () => state.pose, (v) => ((state.pose = v), stage.setPose(v)));
-  const sw = $('#swatches');
-  const paintSwatches = () => $$('button', sw).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === stage.backdrop)));
-  BACKDROPS.forEach((c) => {
-    const b = document.createElement('button');
-    b.dataset.c = c;
-    b.style.background = c;
-    b.setAttribute('aria-label', c);
-    b.addEventListener('click', () => (stage.setBackdrop(c), paintSwatches()));
-    sw.append(b);
+  group('scene', () => stage.sceneId, (v) => {
+    stage.controls.autoRotate = false;
+    stage.setScene(v);
+    syncScene();
   });
-  const custom = document.createElement('label');
-  custom.innerHTML = `<input type="color" value="${stage.backdrop}" aria-label="${t('custom')}">`;
-  custom.firstChild.addEventListener('input', (e) => (stage.setBackdrop(e.target.value), paintSwatches()));
-  sw.append(custom);
-  paintSwatches();
-  $('#light').value = stage.lightAngle;
+  group('pose', () => state.pose, (v) => ((state.pose = v), stage.setPose(v)));
   $('#light').addEventListener('input', (e) => stage.setLightAngle(e.target.valueAsNumber));
   $('#shadow').addEventListener('change', (e) => stage.setShadow(e.target.checked));
+  syncScene();
 
   // Views
   $$('.views button').forEach((b) =>
@@ -293,6 +282,60 @@ function initControls() {
   $('#res').addEventListener('change', (e) => (state.size = Number(e.target.value)));
   $('#download').addEventListener('click', download);
   fillSizes();
+}
+
+// Show only the controls the current scene can honour.
+function syncScene() {
+  const def = SCENES[stage.sceneId];
+  $('#views').hidden = !def.views;
+  $('#poseBlock').hidden = !def.poses;
+  $('#light').value = stage.lightAngle;
+  const box = $('#sceneOptions');
+  box.replaceChildren();
+  for (const opt of def.options) {
+    const h = document.createElement('h2');
+    h.textContent = t(opt.label);
+    box.append(h);
+    if (opt.type === 'choice') {
+      const seg = document.createElement('div');
+      seg.className = 'seg';
+      for (const [value, label] of opt.values) {
+        const b = document.createElement('button');
+        b.textContent = t(label);
+        b.setAttribute('aria-pressed', String(stage.opts[opt.id] === value));
+        b.addEventListener('click', () => {
+          stage.setOption(opt.id, value);
+          [...seg.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        });
+        seg.append(b);
+      }
+      box.append(seg);
+      continue;
+    }
+    const row = document.createElement('div');
+    row.className = 'swatches';
+    const paint = () => [...row.querySelectorAll('button')].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === stage.opts[opt.id])));
+    for (const c of opt.values) {
+      const b = document.createElement('button');
+      b.dataset.c = c;
+      b.style.background = c;
+      b.setAttribute('aria-label', `${t(opt.label)} ${c}`);
+      b.addEventListener('click', () => (stage.setOption(opt.id, c), paint()));
+      row.append(b);
+    }
+    if (opt.custom) {
+      const custom = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = stage.opts[opt.id];
+      input.setAttribute('aria-label', t('custom'));
+      input.addEventListener('input', () => (stage.setOption(opt.id, input.value), paint()));
+      custom.append(input);
+      row.append(custom);
+    }
+    paint();
+    box.append(row);
+  }
 }
 
 function exportSize(index = state.size) {
@@ -333,7 +376,8 @@ async function download() {
     a.download = `bookstage-${slug}-${out.width}x${out.height}.${jpg ? 'jpg' : 'png'}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    toast(t('saved', { w: out.width, h: out.height }));
+    const lostClear = state.type === 'png-clear' && !SCENES[stage.sceneId].transparent;
+    toast(lostClear ? t('noClear') : t('saved', { w: out.width, h: out.height }));
   } finally {
     btn.disabled = false;
     label.textContent = t('download');
@@ -343,10 +387,9 @@ async function download() {
 // ---------- layout, drop, feedback ----------
 
 function layout() {
-  const el = $('#stage');
-  const cs = getComputedStyle(el);
-  const availW = el.clientWidth - parseFloat(cs.paddingLeft) * 2;
-  const availH = el.clientHeight - parseFloat(cs.paddingTop) * 2;
+  const el = $('#box');
+  const availW = el.clientWidth;
+  const availH = el.clientHeight;
   if (availW <= 0 || availH <= 0) return;
   const aspect = FRAMES[state.frame].aspect ?? availW / availH;
   let w = availW;
@@ -400,7 +443,7 @@ function initDrop() {
 initControls();
 initDrop();
 rebuild();
-new ResizeObserver(layout).observe($('#stage'));
+new ResizeObserver(layout).observe($('#box'));
 layout();
 stage.frame();
 
