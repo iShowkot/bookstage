@@ -253,7 +253,15 @@ sheet in a photo; the view buttons and frame sizes vanished).
   motion.
 - **Video: 6 seconds, 1080 x 1350 (Instagram portrait), 30 fps, H.264 MP4**,
   made on the writer's device with WebCodecs. Where that is missing it plays
-  in real time into MediaRecorder (MP4 on Safari, WebM elsewhere). No sound yet.
+  in real time into MediaRecorder (MP4 on Safari, WebM elsewhere).
+- **Music: four public-domain piano recordings** (Satie, Gymnopédie No. 1;
+  Chopin, Nocturne Op. 9 No. 2; Schumann, Träumerei; Beethoven, Moonlight
+  Sonata I), offered as Calm, Romantic, Dreamy, Moody, plus None. Only
+  recordings Commons itself lists as public domain or CC0 are used, because
+  the performance must be free too, not just the composition; the build
+  checks this every time and skips any track that fails. Excerpts are cut to
+  6 seconds with fades at build time and stored as AAC, so the browser packs
+  them into the MP4 without encoding audio itself.
 - **Large blurs are computed at half or quarter size.** Same picture, about
   three times faster.
 

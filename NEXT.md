@@ -9,7 +9,9 @@ Live: three grass views, Photo / 3D split, falling petals, video download.
 1. Not yet checked on a real phone: petal frame rate and video recording time
    on a budget Android are the open questions. Measured only on a software
    GPU in the build sandbox (0.4 s per preview frame there).
-2. Video has no sound. The plan was free music; pick CC0 tracks.
+2. Music: each track starts at its beginning. Listen to each and set `from`
+   in scripts/fetch-music.mjs where a later passage suits 6 seconds better.
+   No Bengali or Hindi music yet: public-domain recordings are scarcer.
 3. The close view's nearest edge is sharper in the browser than in the render.
 4. Petals do not cast shadows on the book.
 5. Next scenes: several books on a flight of steps; a lakeside seat; falling
