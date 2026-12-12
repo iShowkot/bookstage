@@ -15,7 +15,22 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const base = `${import.meta.env.BASE_URL}shots/`;
 const D2R = Math.PI / 180;
 
-export const SHOTS = [{ id: 'grass-standing', label: 'shotGrassStanding', tone: '#55683a' }];
+export const SHOTS = [
+  { id: 'grass-standing', label: 'shotGrassStanding', tone: '#55683a' },
+  { id: 'grass-close', label: 'shotGrassClose', tone: '#4c6a3a' },
+  { id: 'grass-flat', label: 'shotGrassFlat', tone: '#3f5a33' },
+];
+
+export const shotFile = (id, suffix) => `${base}${id}${suffix}`;
+
+// Which shots have their pictures on this server.
+let manifest;
+export function shotsManifest() {
+  manifest ??= fetch(`${base}manifest.json`)
+    .then((r) => (r.ok ? r.json() : { shots: [] }))
+    .catch(() => ({ shots: [] }));
+  return manifest;
+}
 
 // Blender is Z-up, three.js is Y-up.
 const AXES = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1);
@@ -40,9 +55,9 @@ export function loadShot(id) {
           return r.json();
         });
         const [plate, front, shadeImg, filmImg, sky] = await Promise.all([
-          image(`${base}${id}-plate.jpg`),
+          image(`${base}${id}-plate.webp`),
           image(`${base}${id}-front.webp`),
-          image(`${base}${id}-shade.png`),
+          image(`${base}${id}-shade.webp`),
           image(`${base}${id}-film.png`),
           new HDRLoader().loadAsync(`${base}${id}-sky.hdr`),
         ]);

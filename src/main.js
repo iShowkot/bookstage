@@ -11,7 +11,7 @@ import {
 import { setLanguage, t } from './i18n.js';
 import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
 import { placeFile, placesManifest } from './places.js';
-import { loadShot, composeShot } from './shots.js';
+import { SHOTS, loadShot, composeShot, shotsManifest, shotFile } from './shots.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -92,6 +92,7 @@ function rebuild() {
   });
   back ??= makeBack({ colour: spineColour, aspect: d.coverW / d.coverH });
   stage.setBook(buildBook(s, { front, spine, back, spineColour }, stage.renderer));
+  if (shotNow) paintShot();
 
   $('#spineMm').textContent = `${(d.spine * 1000).toFixed(1)} mm`;
   const ownSpine = Boolean(state.spine || state.wrap);
@@ -270,7 +271,7 @@ function initControls() {
 
   // Scene
   buildRail();
-  paintScene = group('scene', () => stage.wanted ?? stage.sceneId, (v) => {
+  paintScene = group('scene', () => shotWanted ?? stage.wanted ?? stage.sceneId, (v) => {
     stage.controls.autoRotate = false;
     changeScene(v);
   });
@@ -297,11 +298,67 @@ function initControls() {
 }
 
 // Show only the controls the current scene can honour.
+// ---------- composed shots ----------
+// A shot is a finished photograph with the writer's book drawn into it. The
+// camera is fixed, so the stage's own canvas steps aside for a flat picture.
+let shotNow = null; // the loaded shot on screen
+let shotWanted = null; // its id, from the moment it is asked for
+
+async function enterShot(id) {
+  shotWanted = id;
+  let shot;
+  try {
+    shot = await loadShot(id);
+  } catch {
+    if (shotWanted === id) shotWanted = null;
+    paintScene();
+    return toast(t('shotMissing'));
+  }
+  if (shotWanted !== id) return; // moved on while it loaded
+  shotNow = shot;
+  stage.controls.autoRotate = false;
+  document.body.dataset.shot = id;
+  $('#views').hidden = true;
+  $('#shotNote').hidden = false;
+  for (const el of $$('.pane[data-pane="scene"] > :not(#shotNote)')) el.dataset.wasHidden ??= String(el.hidden), (el.hidden = true);
+  $('#frameBlock').hidden = true;
+  $('[data-group="type"] [data-value="png-clear"]').hidden = true;
+  if (state.type === 'png-clear') state.type = 'png';
+  layout();
+  paintShot();
+}
+
+function leaveShot() {
+  if (!shotNow && !shotWanted) return;
+  shotNow = shotWanted = null;
+  delete document.body.dataset.shot;
+  $('#shotNote').hidden = true;
+  for (const el of $$('.pane[data-pane="scene"] > :not(#shotNote)')) {
+    if (el.dataset.wasHidden) el.hidden = el.dataset.wasHidden === 'true';
+    delete el.dataset.wasHidden;
+  }
+  $('#frameBlock').hidden = false;
+  $('[data-group="type"] [data-value="png-clear"]').hidden = false;
+  layout();
+}
+
+function paintShot() {
+  if (!shotNow || !stage.master) return;
+  const picture = composeShot(shotNow, stage.master, stage.renderer);
+  const view = $('#shotCanvas');
+  view.width = picture.width;
+  view.height = picture.height;
+  view.getContext('2d').drawImage(picture, 0, 0);
+  stage.render();
+}
+
 // Switch scene. A place may take a while to arrive on a slow connection; its
 // chip shows that it is on the way and the stage changes once it is whole.
 function changeScene(id) {
   const chip = $(`.rail [data-value="${id}"]`);
   chip?.setAttribute('aria-busy', 'true');
+  if (SHOTS.some((x) => x.id === id)) return enterShot(id).finally(() => chip?.removeAttribute('aria-busy'));
+  leaveShot();
   return stage.setScene(id).then(() => {
     chip?.removeAttribute('aria-busy');
     if (stage.sceneId === id) syncScene();
@@ -396,12 +453,21 @@ async function download() {
   try {
     const [width, height] = exportSize();
     const jpg = state.type === 'jpg';
-    const out = await stage.exportImage({
-      width,
-      height,
-      type: jpg ? 'image/jpeg' : 'image/png',
-      transparent: state.type === 'png-clear',
-    });
+    let out;
+    if (shotNow) {
+      // A shot is saved exactly as it was photographed, at its own size.
+      const picture = composeShot(shotNow, stage.master, stage.renderer);
+      stage.render();
+      const blob = await new Promise((res) => picture.toBlob(res, jpg ? 'image/jpeg' : 'image/png', 0.94));
+      out = { blob, width: picture.width, height: picture.height };
+    } else {
+      out = await stage.exportImage({
+        width,
+        height,
+        type: jpg ? 'image/jpeg' : 'image/png',
+        transparent: state.type === 'png-clear',
+      });
+    }
     const slug = (state.title || 'book').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'book';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(out.blob);
@@ -440,6 +506,30 @@ function buildRail() {
       rail.append(b);
     }
   };
+  const shotGroup = document.createElement('span');
+  shotGroup.className = 'group';
+  shotGroup.textContent = t('groupShots');
+  shotGroup.hidden = true;
+  rail.append(shotGroup);
+  for (const shot of SHOTS) {
+    const b = document.createElement('button');
+    b.dataset.value = shot.id;
+    b.hidden = true;
+    const th = document.createElement('span');
+    th.className = 'th';
+    th.style.backgroundColor = shot.tone;
+    b.append(th, t(shot.label));
+    rail.append(b);
+  }
+  // Shots appear only where their pictures are on this server.
+  shotsManifest().then(({ shots }) => {
+    for (const id of shots) {
+      const b = $(`.rail [data-value="${id}"]`);
+      if (!b) continue;
+      b.hidden = shotGroup.hidden = false;
+      $('.th', b).style.backgroundImage = `url("${shotFile(id, '-thumb.webp')}")`;
+    }
+  });
   add('groupPlaces', PLACE_ORDER);
   add('groupSets', SET_ORDER);
   placesManifest().then(({ places }) => {
@@ -485,7 +575,7 @@ function layout() {
   const availW = el.clientWidth;
   const availH = el.clientHeight;
   if (availW <= 0 || availH <= 0) return;
-  const aspect = FRAMES[state.frame].aspect ?? availW / availH;
+  const aspect = shotNow ? shotNow.plate.naturalWidth / shotNow.plate.naturalHeight : (FRAMES[state.frame].aspect ?? availW / availH);
   let w = availW;
   let h = w / aspect;
   if (h > availH) [w, h] = [availH * aspect, availH];
