@@ -19,13 +19,29 @@ async function h264Config(width, height, fps) {
 }
 
 // draw(i, seconds) paints frame i into `canvas`; onProgress gets 0..1.
-export async function recordVideo({ canvas, fps = 30, seconds = 6, draw, onProgress = () => {} }) {
+// `audio`, if given, is a track from music.js.
+export async function recordVideo({ canvas, fps = 30, seconds = 6, draw, audio, onProgress = () => {} }) {
   const { width, height } = canvas;
   const frames = Math.round(fps * seconds);
   const config = await h264Config(width, height, fps);
 
   if (config) {
-    const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width, height, frameRate: fps }, fastStart: 'in-memory' });
+    const muxer = new Muxer({
+      target: new ArrayBufferTarget(),
+      video: { codec: 'avc', width, height, frameRate: fps },
+      audio: audio ? { codec: 'aac', numberOfChannels: audio.numberOfChannels, sampleRate: audio.sampleRate } : undefined,
+      fastStart: 'in-memory',
+      firstTimestampBehavior: 'offset',
+    });
+    // The music is already encoded; its frames go into the file as they are.
+    if (audio) {
+      const us = audio.frameSeconds * 1e6;
+      const decoderConfig = { codec: 'mp4a.40.2', sampleRate: audio.sampleRate, numberOfChannels: audio.numberOfChannels, description: audio.description };
+      audio.frames.forEach((data, i) => {
+        if (i * audio.frameSeconds >= seconds) return;
+        muxer.addAudioChunkRaw(data, 'key', Math.round(i * us), Math.round(us), i === 0 ? { decoderConfig } : undefined);
+      });
+    }
     let failed;
     const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => (failed = e) });
     encoder.configure(config);
@@ -50,12 +66,27 @@ export async function recordVideo({ canvas, fps = 30, seconds = 6, draw, onProgr
   const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
   if (!type) throw new Error('no-video');
   const stream = canvas.captureStream(fps);
+  // Play the music into the recording as it goes.
+  let sound;
+  if (audio) {
+    try {
+      const ctx = new AudioContext();
+      const buffer = await ctx.decodeAudioData(audio.bytes.slice().buffer);
+      const dest = ctx.createMediaStreamDestination();
+      const node = ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(dest);
+      dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+      sound = { ctx, node };
+    } catch {}
+  }
   const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 9_000_000 });
   const chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((r) => (recorder.onstop = r));
   draw(0, 0);
   recorder.start();
+  sound?.node.start();
   const start = performance.now();
   await new Promise((resolve) => {
     const tick = () => {
@@ -69,6 +100,7 @@ export async function recordVideo({ canvas, fps = 30, seconds = 6, draw, onProgr
   });
   recorder.stop();
   await done;
+  sound?.ctx.close();
   stream.getTracks().forEach((tr) => tr.stop());
   const mime = type.split(';')[0];
   return { blob: new Blob(chunks, { type: mime }), ext: mime === 'video/mp4' ? 'mp4' : 'webm' };

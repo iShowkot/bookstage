@@ -32,6 +32,14 @@ jobs:
         continue-on-error: true
         with: { ref: shots-renders, path: _renders }
       - run: node scripts/prep-shots.mjs _renders
+      # Music for videos: public-domain recordings from Wikimedia Commons,
+      # cut to short excerpts. Videos are silent if this fails.
+      - uses: actions/cache@v4
+        with:
+          path: public/music
+          key: music-${{ hashFiles('scripts/fetch-music.mjs') }}
+      - run: (command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) && npm run music
+        continue-on-error: true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

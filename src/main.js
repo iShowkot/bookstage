@@ -14,6 +14,7 @@ import { placeFile, placesManifest } from './places.js';
 import { SHOTS, loadShot, composeShot, shotsManifest, shotFile } from './shots.js';
 import { PetalLayer } from './petals.js';
 import { recordVideo } from './video.js';
+import { musicManifest, musicUrl, loadTrack } from './music.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -45,6 +46,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = {
   space: '3d', // 'photo': finished scenes; '3d': places and sets to turn
   motion: calm ? 'still' : 'falling',
+  music: 'calm',
   format: 'paperback',
   trim: 2,
   widthMm: 140,
@@ -306,6 +308,7 @@ function initControls() {
   // Export
   group('frame', () => state.frame, (v) => ((state.frame = v), fillSizes(), layout(), stage.frame()));
   paintType = group('type', () => state.type, (v) => ((state.type = v), describeSize()));
+  initMusic();
   $('#res').addEventListener('change', (e) => (state.size = Number(e.target.value)));
   $('#download').addEventListener('click', download);
   fillSizes();
@@ -376,6 +379,8 @@ function setSpace(space) {
 
 function describeSize() {
   const el = $('#shotSize');
+  $('#musicBlock').hidden = state.type !== 'video' || !musicTracks.length;
+  if (state.type !== 'video') preview(null);
   $('#download span').textContent = t(state.type === 'video' ? 'downloadVideo' : 'download');
   if (!shotNow) return;
   el.textContent =
@@ -573,6 +578,49 @@ async function download() {
   }
 }
 
+// ---------- music for videos ----------
+let musicTracks = [];
+let paintMusic = () => {};
+const player = new Audio();
+player.preload = 'none';
+
+function initMusic() {
+  paintMusic = group('music', () => state.music, (v) => {
+    const again = v === state.music && !player.paused;
+    state.music = v;
+    creditMusic();
+    // Choosing a track plays it once; choosing it again stops it.
+    preview(again || v === 'none' ? null : v);
+  });
+  musicManifest().then(({ tracks }) => {
+    musicTracks = tracks;
+    const chips = $('#musicChips');
+    for (const tr of tracks) {
+      const b = document.createElement('button');
+      b.dataset.value = tr.id;
+      b.textContent = t(`music_${tr.id}`);
+      chips.insertBefore(b, chips.lastElementChild);
+    }
+    if (!tracks.some((tr) => tr.id === state.music)) state.music = tracks[0]?.id || 'none';
+    paintMusic();
+    creditMusic();
+    describeSize();
+  });
+}
+
+function creditMusic() {
+  const tr = musicTracks.find((x) => x.id === state.music);
+  $('#musicCredit').textContent = tr ? t('musicCredit', { work: tr.work, license: tr.license }) : t('musicSilent');
+}
+
+function preview(id) {
+  player.pause();
+  if (!id) return;
+  player.src = musicUrl(id);
+  player.currentTime = 0;
+  player.play().catch(() => {});
+}
+
 // A short clip of the petals falling over the shot, Instagram's portrait size.
 const VIDEO = { width: 1080, height: 1350, fps: 30, seconds: 6 };
 let recording = false;
@@ -583,6 +631,11 @@ async function makeVideo(onProgress) {
   const ctx = canvas.getContext('2d');
   recording = true;
   setMotion(state.motion);
+  preview(null);
+  let audio;
+  if (state.music !== 'none' && musicTracks.some((x) => x.id === state.music)) {
+    audio = await loadTrack(state.music).catch(() => undefined);
+  }
   petals.reset();
   let previous = 0;
   try {
@@ -590,6 +643,7 @@ async function makeVideo(onProgress) {
       canvas,
       fps: VIDEO.fps,
       seconds: VIDEO.seconds,
+      audio,
       onProgress,
       draw: (i, seconds) => {
         petals.step(Math.max(0, seconds - previous));
