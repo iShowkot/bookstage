@@ -202,7 +202,7 @@ async function takeFile(file, slot) {
 
 function group(name, get, set) {
   const root = $(`[data-group="${name}"]`);
-  const paint = () => $$('button', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === get())));
+  const paint = () => $$('button[data-value]', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === get())));
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -306,9 +306,26 @@ function initControls() {
     if (shot) changeScene(shot.id);
   });
   paintEffect = group('effect', () => state.effect, (v) => {
+    if (!v) return; // the tune button
     state.effect = v;
     applyEffect();
+    $(`#fxbar [data-value="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   });
+  // Amount and wind: a small popover over the effect row, not a whole sheet.
+  const tuneBtn = $('#fxTuneBtn');
+  const tune = $('#fxTune');
+  const showTune = (open) => {
+    tune.hidden = !open;
+    tuneBtn.setAttribute('aria-expanded', String(open));
+  };
+  tuneBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showTune(tune.hidden);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!tune.hidden && !tune.contains(e.target) && !tuneBtn.contains(e.target)) showTune(false);
+  });
+  addEventListener('keydown', (e) => e.key === 'Escape' && showTune(false));
   for (const key of ['size', 'turn', 'light', 'shadow']) {
     const el = $(`#place-${key}`);
     el.value = state.place[key];
@@ -517,7 +534,8 @@ function setSpace(space) {
   $('#shotSize').hidden = !photo;
   syncEffectUi();
   const open = $('.steps [aria-expanded="true"]')?.dataset.open;
-  if ((photo && open === 'scene') || (!photo && open === 'effects') || (space !== 'yours' && open === 'place')) openSheet(null);
+  if ((photo && open === 'scene') || (space !== 'yours' && open === 'place')) openSheet(null);
+  if (!photo) $('#fxTune').hidden = true;
 }
 
 // The effect controls, the play button and the Video file type follow
@@ -525,7 +543,8 @@ function setSpace(space) {
 function syncEffectUi() {
   const photo = state.space !== '3d';
   $('#motion').hidden = !photo || !hasEffect();
-  $('#effectControls').hidden = state.effect === 'none';
+  $('#fxTuneBtn').hidden = state.effect === 'none';
+  if (state.effect === 'none') $('#fxTune').hidden = true;
   $('[data-group="type"] [data-value="png-clear"]').hidden = photo;
   $('[data-group="type"] [data-value="video"]').hidden = !photo || !hasEffect();
   if ((photo && state.type === 'png-clear') || (!photo && state.type === 'video') || (state.type === 'video' && !hasEffect())) state.type = 'png';

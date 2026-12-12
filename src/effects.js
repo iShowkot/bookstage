@@ -8,6 +8,7 @@
 // writer's book are hidden by it; petals and leaves come to rest on a book
 // lying flat. Frozen they are part of a still; running they are the video.
 import * as THREE from 'three';
+import { GRADE_GLSL } from './grade.js';
 
 function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -167,6 +168,7 @@ const develop = new THREE.ShaderMaterial({
   fragmentShader: `
     precision highp sampler3D;
     uniform sampler2D t; uniform sampler3D tFilm; uniform vec3 film; uniform float useFilm; uniform float exposure; varying vec2 vUv;
+    ${GRADE_GLSL}
     void main() {
       vec4 c = texture2D(t, vUv);
       if (c.a <= 0.0005) { gl_FragColor = vec4(0.0); return; }
@@ -175,6 +177,7 @@ const develop = new THREE.ShaderMaterial({
       if (useFilm > 0.5) {
         vec3 u = clamp((log2(max(light, 1e-7) / 0.18) - film.y) / film.z, 0.0, 1.0);
         developed = texture(tFilm, (u * (film.x - 1.0) + 0.5) / film.x).rgb;
+        developed = grade(developed); // the scene's look, as on the picture
       } else {
         vec3 x = light * exposure;
         // Straight up to 0.8, then a soft shoulder to white.

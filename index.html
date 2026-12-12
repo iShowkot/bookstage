@@ -24,6 +24,11 @@
         <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5zM18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" /></symbol>
         <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8.6l3.6-3.6 2.9 2.9 3.4-4.4L18 13.3V7zm3 3.2a1.6 1.6 0 1 0 0-.01z" /></symbol>
         <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2.5l3 3h-2v5.5h5.5v-2l3 3-3 3v-2H13v5.5h2l-3 3-3-3h2V13H5.5v2l-3-3 3-3v2H11V5.5H9z" /></symbol>
+        <symbol id="i-petal" viewBox="0 0 24 24"><path d="M12 3c3.5 3 5 6.2 5 9.2A5 5 0 0 1 12 17a5 5 0 0 1-5-4.8C7 9.2 8.5 6 12 3zm0 14v4" /></symbol>
+        <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4C9 4 4 9 4 15c0 1.8.5 3.3 1.3 4.5C7 12 12 9 16 8c-4 2-8.5 5.5-9.6 12.3C7.5 20.8 8.7 21 10 21c6 0 10-6 10-17z" /></symbol>
+        <symbol id="i-snow" viewBox="0 0 24 24"><g><rect x="11" y="3" width="2" height="18" rx="1" /><rect x="11" y="3" width="2" height="18" rx="1" transform="rotate(60 12 12)" /><rect x="11" y="3" width="2" height="18" rx="1" transform="rotate(-60 12 12)" /></g></symbol>
+        <symbol id="i-rain" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" /></symbol>
+        <symbol id="i-none" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 0 1 5.6 11.2L7.8 6.4A7 7 0 0 1 12 5zM6.4 7.8l9.8 9.8A7 7 0 0 1 6.4 7.8z" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
@@ -65,13 +70,30 @@
           <button data-value="3d"><svg class="ic"><use href="#i-cube" /></svg><span data-t="space3d"></span><small data-t="space3dHint"></small></button>
           <button data-value="yours"><svg class="ic"><use href="#i-image" /></svg><span data-t="spaceYours"></span><small data-t="spaceYoursHint"></small></button>
         </div>
-        <nav class="rail" id="rail" data-group="scene" data-t-label="tabScene"></nav>
+        <div class="scenebar">
+          <nav class="rail" id="rail" data-group="scene" data-t-label="tabScene"></nav>
+          <!-- What falls or floats in the picture: right beside the scene it falls on. -->
+          <div class="fxbar" id="fxbar" role="group" data-group="effect" data-t-label="effectLabel">
+            <span class="fxlabel" data-t="effectLabel"></span>
+            <button data-value="petals"><svg class="ic"><use href="#i-petal" /></svg><span data-t="effectPetals"></span></button>
+            <button data-value="leaves"><svg class="ic"><use href="#i-leaf" /></svg><span data-t="effectLeaves"></span></button>
+            <button data-value="snow"><svg class="ic"><use href="#i-snow" /></svg><span data-t="effectSnow"></span></button>
+            <button data-value="rain"><svg class="ic"><use href="#i-rain" /></svg><span data-t="effectRain"></span></button>
+            <button data-value="air"><svg class="ic"><use href="#i-spark" /></svg><span data-t="effectAir"></span></button>
+            <button data-value="none"><svg class="ic"><use href="#i-none" /></svg><span data-t="effectNone"></span></button>
+          </div>
+          <!-- Pinned at the end of the row, never scrolled out of sight. -->
+          <button class="tune" id="fxTuneBtn" aria-expanded="false" aria-controls="fxTune"><svg class="ic"><use href="#i-tune" /></svg><span class="sr" data-t="effectTune"></span></button>
+        </div>
+        <div class="fxtune" id="fxTune" hidden>
+          <label class="field"><span data-t="effectAmount"></span><input id="amount" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
+          <label class="field"><span data-t="effectWind"></span><input id="wind" type="range" min="-1" max="1" step="0.05" value="0" /></label>
+        </div>
         <div class="steps" role="toolbar" data-t-label="steps">
           <button data-open="cover" aria-expanded="false"><canvas id="coverThumb" width="56" height="80" aria-hidden="true"></canvas><span data-t="tabCover"></span></button>
           <button data-open="book" aria-expanded="false"><svg class="ic"><use href="#i-book" /></svg><span data-t="tabBook"></span></button>
           <button data-open="scene" aria-expanded="false"><svg class="ic"><use href="#i-tune" /></svg><span data-t="tabAdjust"></span></button>
           <button data-open="place" aria-expanded="false"><svg class="ic"><use href="#i-move" /></svg><span data-t="tabPlace"></span></button>
-          <button data-open="effects" aria-expanded="false"><svg class="ic"><use href="#i-spark" /></svg><span data-t="tabEffects"></span></button>
           <button class="cta" data-open="export" aria-expanded="false"><svg class="ic"><use href="#i-download" /></svg><span data-t="tabExport"></span></button>
         </div>
       </div>
@@ -154,22 +176,6 @@
           <label class="field"><span data-t="placeLight"></span><input id="place-light" type="range" min="-1" max="1" step="0.05" /></label>
           <label class="field"><span data-t="placeShadow"></span><input id="place-shadow" type="range" min="0" max="1" step="0.05" /></label>
           <button class="chip-btn" id="changePhoto"><svg class="ic"><use href="#i-image" /></svg><span data-t="changePhoto"></span></button>
-        </div>
-
-        <div class="pane" data-pane="effects" hidden>
-          <div class="chips" data-group="effect" id="effectChips">
-            <button data-value="none" data-t="effectNone"></button>
-            <button data-value="petals" data-t="effectPetals"></button>
-            <button data-value="leaves" data-t="effectLeaves"></button>
-            <button data-value="snow" data-t="effectSnow"></button>
-            <button data-value="rain" data-t="effectRain"></button>
-            <button data-value="air" data-t="effectAir"></button>
-          </div>
-          <div id="effectControls">
-            <label class="field"><span data-t="effectAmount"></span><input id="amount" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
-            <label class="field"><span data-t="effectWind"></span><input id="wind" type="range" min="-1" max="1" step="0.05" value="0" /></label>
-          </div>
-          <p class="help" data-t="effectHelp"></p>
         </div>
 
         <div class="pane" data-pane="export" hidden>

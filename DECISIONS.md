@@ -286,3 +286,7 @@ sheet in a photo; the view buttons and frame sizes vanished).
 ## Your photo (Dec 2026)
 - A third kind of picture beside Photo and 3D: the writer uploads a background, drags the book onto it (scroll or pinch to size), sets turn, light side and shadow in a Place step, and adds any effect. Stills save at the photo's size (long side up to 2400 px); video keeps the photo's shape with its short side 1080 (long side at most 1920).
 - Honest limit: this is a composite, not a re-photograph. Nothing is known of the photo's camera or light, so the book gets a 30° camera at its own height, light tinted by the photo's average colour, exposure from its brightness, and a soft contact shadow. The finished Photo scenes stay the high-quality route.
+
+## Effects beside the scene; a livelier grade (Dec 2026)
+- Mapping: what falls in the picture is chosen right beside the scene it falls on, in one row: [Grass] | In the air: Petals, Leaves, Snow, Rain, Light motes, None, then a pinned tune button for Amount and Wind (a small popover). The Effects dock step is gone; photo mode's dock is Cover, Book, Download. When there are more scenes, the scene chip can become a dropdown without changing the row.
+- The grass renders read flat and olive through the film curve. src/grade.js adds a look on top: midtone lift, gentle S-curve, olive to fresh green on lit grass only, lavender to blossom pink. The photograph and the effects get the full grade; the writer's book gets brightness and contrast only, so cover colours stay true. A writer's own photo is never graded.

@@ -10,6 +10,7 @@
 // The book is rendered here with the same camera and light, shaded by the
 // map, and slipped between the plate and the front layer.
 import * as THREE from 'three';
+import { gradeCanvas } from './grade.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 const base = `${import.meta.env.BASE_URL}shots/`;
@@ -241,13 +242,33 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
   renderer.clear();
   renderer.render(quadScene, quadCam);
 
+  const layer = (src) => {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    c.getContext('2d').drawImage(src, 0, 0, W, H);
+    return c;
+  };
+  // The scene's look (see grade.js): the full grade on the photograph,
+  // brightness only on the book. The graded photograph is kept.
+  const bookLayer = layer(renderer.domElement);
+  if (!debug) {
+    gradeCanvas(bookLayer, renderer, { tone: true });
+    if (!shot.graded) {
+      const p = layer(plate);
+      gradeCanvas(p, renderer);
+      const f = layer(front);
+      gradeCanvas(f, renderer);
+      shot.graded = { plate: p, front: f };
+    }
+  }
   const out = document.createElement('canvas');
   out.width = W;
   out.height = H;
   const ctx = out.getContext('2d');
-  if (debug !== 'book') ctx.drawImage(plate, 0, 0, W, H);
-  ctx.drawImage(renderer.domElement, 0, 0, W, H);
-  if (debug !== 'book' && debug !== 'nofront') ctx.drawImage(front, 0, 0, W, H);
+  if (debug !== 'book') ctx.drawImage(debug ? plate : shot.graded.plate, 0, 0, W, H);
+  ctx.drawImage(bookLayer, 0, 0, W, H);
+  if (debug !== 'book' && debug !== 'nofront') ctx.drawImage(debug ? front : shot.graded.front, 0, 0, W, H);
 
   target.dispose();
   for (const [m, v] of sheen) m.specularIntensity = v;
