@@ -2,3 +2,7 @@ node_modules
 dist
 .DS_Store
 public/places
+shots/out
+shots/cache
+public/shots
+_renders

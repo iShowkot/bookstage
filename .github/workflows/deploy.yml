@@ -26,6 +26,12 @@ jobs:
           path: public/places
           key: places-${{ hashFiles('src/places.js', 'scripts/fetch-places.mjs') }}
       - run: npm run places
+      # The composed shots are rendered by the Shots workflow onto their own
+      # branch. Missing or half-finished shots are simply left out.
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with: { ref: shots-renders, path: _renders }
+      - run: node scripts/prep-shots.mjs _renders
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

@@ -22,7 +22,7 @@
     </svg>
 
     <main class="stage" id="stage">
-      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas></div></div>
+      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas></div></div>
 
       <header class="top">
         <a class="mark" href="./" aria-label="Bookstage">
@@ -111,6 +111,7 @@
         </div>
 
         <div class="pane" data-pane="scene" hidden>
+          <p class="help" id="shotNote" data-t="shotNote" hidden></p>
           <div id="poseBlock">
             <h3 data-t="pose"></h3>
             <div class="seg" data-group="pose">
@@ -130,6 +131,7 @@
         </div>
 
         <div class="pane" data-pane="export" hidden>
+          <div id="frameBlock">
           <h3 data-t="frame"></h3>
           <div class="chips" data-group="frame">
             <button data-value="free" data-t="frameFree"></button>
@@ -139,6 +141,7 @@
             <button data-value="wide" data-t="frameWide"></button>
           </div>
           <label class="field"><span data-t="resolution"></span><select id="res"></select></label>
+          </div>
           <h3 data-t="fileType"></h3>
           <div class="seg" data-group="type">
             <button data-value="png" data-t="png"></button>

@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "places": "node scripts/fetch-places.mjs",
+    "shots": "node scripts/prep-shots.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },
