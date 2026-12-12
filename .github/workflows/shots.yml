@@ -1,0 +1,37 @@
+name: Shots
+# Builds and renders the composed photographic scenes with Blender, then
+# stores the pictures on the `shots-renders` branch for review.
+on:
+  push:
+    branches: [shots]
+    paths: ['shots/**', '.github/workflows/shots.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: shots
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 libegl1
+      - run: pip install -q bpy
+      - uses: actions/cache@v4
+        with:
+          path: shots/cache
+          key: shots-assets-v1
+      - run: bash shots/run.sh 2>&1 | tee shots/out.log
+      - name: Store the pictures
+        if: always()
+        run: |
+          mkdir -p /tmp/renders && cp -r shots/out/. /tmp/renders/ 2>/dev/null || true
+          grep -E "SURVEY|SHOT|Error|Traceback|rror:" shots/out.log | tail -400 > /tmp/renders/log.txt || true
+          cd /tmp/renders && git init -q -b shots-renders
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Renders from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots-renders
