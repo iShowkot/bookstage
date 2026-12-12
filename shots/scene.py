@@ -44,7 +44,7 @@ def log(*a):
 
 # ---------- book ----------
 
-def image_material(name, path, rough=0.55):
+def image_material(name, path, rough=0.62):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes["Principled BSDF"]
@@ -448,6 +448,34 @@ if LAYERS:
     for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission"):
         setattr(slab, flag, False)
 
+    # The film response (view transform, look and exposure) as a lookup cube,
+    # so the browser can develop its book exactly as this picture was developed.
+    # Input is scene light on a log scale: 0.18 * 2^(low + t * stops).
+    FILM, FILM_LOW, FILM_STOPS = 32, -10.0, 16.0
+    g = np.linspace(0, 1, FILM, dtype=np.float32)
+    lin = 0.18 * 2.0 ** (FILM_LOW + g * FILM_STOPS)
+    lin[0] = 0.0
+    cube = np.ones((FILM, FILM * FILM, 4), dtype=np.float32)  # rows: green; columns: red within blue slices
+    cube[..., 0] = np.tile(lin, FILM)[None, :]
+    cube[..., 1] = lin[:, None]
+    cube[..., 2] = np.repeat(lin, FILM)[None, :]
+    film = bpy.data.images.new("film", FILM * FILM, FILM, alpha=False, float_buffer=True)
+    film.pixels.foreach_set(cube.ravel())
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.color_depth = "8"
+    film.save_render(os.path.join(OUT, f"{NAME}-film.png"), scene=scene)
+
+    # A small copy of the sky that lights the scene, for the browser's book.
+    try:
+        small = bpy.data.images.load(assets.hdri("rooitou_park", "4k")).copy()
+        small.scale(256, 128)
+        small.filepath_raw = os.path.join(OUT, f"{NAME}-sky.hdr")
+        small.file_format = "HDR"
+        small.save()
+    except Exception as e:  # noqa: BLE001
+        log("sky not written:", str(e)[:80])
+
     # 2. The place without the book, but still wearing the book's shadow.
     book.visible_camera = False
     slab.hide_render = True
@@ -505,13 +533,12 @@ if LAYERS:
     json.dump(
         {
             "size": [scene.render.resolution_x, scene.render.resolution_y],
-            "camera": {"matrix": rows(cam.matrix_world), "fovY": math.degrees(cam.data.angle_y if scene.render.resolution_y >= scene.render.resolution_x else 2 * math.atan(math.tan(cam.data.angle_x / 2) * scene.render.resolution_y / scene.render.resolution_x))},
+            "camera": {"matrix": rows(cam.matrix_world), "fovY": math.degrees(2 * math.atan(cam.data.sensor_width / 2 / cam.data.lens * min(1, scene.render.resolution_y / scene.render.resolution_x)))},
             "book": {"matrix": rows(book.matrix_world), "size": [BW, BH, BT], "pose": "standing" if SHOT == "standing" else "lying"},
             "slab": {"matrix": rows(slab.matrix_world), "size": [SW, SH, BT]},
             "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
             "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value},
-            "exposure": 0.65,
-            "look": "AgX - Medium High Contrast",
+            "film": {"size": FILM, "low": FILM_LOW, "stops": FILM_STOPS},
         },
         open(os.path.join(OUT, f"{NAME}.json"), "w"),
         indent=1,
