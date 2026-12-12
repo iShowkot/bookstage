@@ -1,0 +1,15 @@
+name: Music
+on:
+  push:
+    branches: [music]
+    paths: ['scripts/*music*', '.github/workflows/music.yml']
+permissions:
+  contents: read
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/find-music.mjs
