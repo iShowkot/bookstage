@@ -11,6 +11,7 @@ import {
 import { setLanguage, t } from './i18n.js';
 import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
 import { placeFile, placesManifest } from './places.js';
+import { loadShot, composeShot } from './shots.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -569,4 +570,4 @@ if (!navigator.connection?.saveData && !params.has('studio')) {
   else setTimeout(go, 300);
 }
 
-window.bookstage = { stage, state, takeFile, rebuild, enterTool, openSheet };
+window.bookstage = { stage, state, takeFile, rebuild, enterTool, openSheet, loadShot, composeShot };
