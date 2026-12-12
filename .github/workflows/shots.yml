@@ -6,6 +6,10 @@ on:
     branches: [shots]
     paths: ['shots/**', '.github/workflows/shots.yml']
   workflow_dispatch:
+    inputs:
+      scale:
+        description: Render size, percent
+        default: '100'
 permissions:
   contents: write
 concurrency:
@@ -14,7 +18,14 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: [standing, close, flat]
+    env:
+      SHOT: ${{ matrix.shot }}
+      SCALE: ${{ github.event.inputs.scale || '100' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,9 +40,15 @@ jobs:
       - name: Store the pictures
         if: always()
         run: |
-          mkdir -p /tmp/renders && cp -r shots/out/. /tmp/renders/ 2>/dev/null || true
-          grep -E "SURVEY|SHOT|Error|Traceback|rror:" shots/out.log | tail -400 > /tmp/renders/log.txt || true
-          cd /tmp/renders && git init -q -b shots-renders
-          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
-          git add -A && git commit -q -m "Renders from ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots-renders
+          grep -E "SHOT|Error|Traceback|rror:" shots/out.log | tail -200 > "shots/out/log-${SHOT}.txt" || true
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          for try in 1 2 3 4 5; do
+            rm -rf /tmp/renders
+            git clone -q --depth 1 -b shots-renders "$url" /tmp/renders || { mkdir -p /tmp/renders && git -C /tmp/renders init -q -b shots-renders; }
+            cp -r shots/out/. /tmp/renders/
+            cd /tmp/renders
+            git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+            git add -A && git commit -q -m "Shot ${SHOT} from ${GITHUB_SHA::7}" || true
+            if git push -q "$url" shots-renders; then break; fi
+            cd - >/dev/null; sleep $((try * 7))
+          done

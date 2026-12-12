@@ -20,6 +20,7 @@ from mathutils import Euler, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import assets  # noqa: E402
+import sky as skylight  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 SHOT = args[0] if args else "flat"
@@ -347,7 +348,7 @@ except Exception as e:  # noqa: BLE001
 
 # A low warm sun from behind and to the side, the light people wait for.
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 3.6
+sun.data.energy = 4.0
 sun.data.color = (1, 0.86, 0.68)
 sun.data.angle = math.radians(2.5)
 sun.rotation_euler = (math.radians(48), 0, math.radians(-140))
@@ -376,7 +377,7 @@ cam.data.dof.aperture_fstop = fstop
 # ---------- render ----------
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 220 if SCALE >= 100 else (96 if SCALE >= 50 else 48)
+scene.cycles.samples = 128 if SCALE >= 100 else (96 if SCALE >= 50 else 48)
 scene.cycles.use_adaptive_sampling = True
 scene.cycles.adaptive_threshold = 0.02
 scene.cycles.use_denoising = True
@@ -389,7 +390,8 @@ try:
     scene.view_settings.look = "AgX - Medium High Contrast"
 except Exception as e:  # noqa: BLE001
     log("look not set:", e)
-scene.view_settings.exposure = 0.65
+EXPOSURE = 0.5 if SHOT == "flat" else 0.9  # the overhead view takes the sun full on the cover
+scene.view_settings.exposure = EXPOSURE
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -466,10 +468,19 @@ if LAYERS:
     scene.render.image_settings.color_depth = "8"
     film.save_render(os.path.join(OUT, f"{NAME}-film.png"), scene=scene)
 
-    # A small copy of the sky that lights the scene, for the browser's book.
+    # A small copy of the sky that lights the scene, for the browser's book,
+    # with the sun taken out of it and described separately.
+    sky_sun = None
     try:
         small = bpy.data.images.load(assets.hdri("rooitou_park", "4k")).copy()
         small.scale(256, 128)
+        px = np.empty(256 * 128 * 4, dtype=np.float32)
+        small.pixels.foreach_get(px)
+        px = px.reshape(128, 256, 4)
+        direction, energy = skylight.split_sun(px, 200)
+        if direction:
+            sky_sun = {"direction": direction, "irradiance": [e * bg.inputs[1].default_value for e in energy]}
+        small.pixels.foreach_set(px.ravel())
         small.filepath_raw = os.path.join(OUT, f"{NAME}-sky.hdr")
         small.file_format = "HDR"
         small.save()
@@ -537,7 +548,7 @@ if LAYERS:
             "book": {"matrix": rows(book.matrix_world), "size": [BW, BH, BT], "pose": "standing" if SHOT == "standing" else "lying"},
             "slab": {"matrix": rows(slab.matrix_world), "size": [SW, SH, BT]},
             "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
-            "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value},
+            "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value, "sun": sky_sun},
             "film": {"size": FILM, "low": FILM_LOW, "stops": FILM_STOPS},
         },
         open(os.path.join(OUT, f"{NAME}.json"), "w"),

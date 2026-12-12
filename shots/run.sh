@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# What the Shots workflow runs. Edit this to choose what gets rendered.
+# What each Shots job runs: one shot, with the layers the browser needs.
 set -e
 cd "$(dirname "$0")"
-SCALE="${SCALE:-60}"
-python scene.py -- standing "$SCALE" layers
+python scene.py -- "${SHOT:-standing}" "${SCALE:-100}" layers
