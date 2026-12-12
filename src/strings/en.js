@@ -48,6 +48,7 @@ export default {
   pausePetals: 'Pause the effect',
   playPetals: 'Play the effect',
   angle: 'Angle',
+  viewLabel: 'View',
   angleStanding: 'Standing',
   angleClose: 'Close',
   angleAbove: 'From above',

@@ -437,9 +437,13 @@ function showAngles() {
   const here = shotsOf(scene).filter((x) => shotsHere.includes(x.id));
   box.replaceChildren(
     ...here.map((x) => {
+      // Each angle shows a small preview of itself.
       const b = document.createElement('button');
       b.dataset.value = x.angle;
-      b.textContent = t(ANGLE_LABELS[x.angle]);
+      const th = document.createElement('span');
+      th.className = 'th';
+      th.style.backgroundImage = `url("${shotFile(x.id, '-thumb.webp')}")`;
+      b.append(th, t(ANGLE_LABELS[x.angle]));
       return b;
     })
   );

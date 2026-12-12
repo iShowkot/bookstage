@@ -55,15 +55,6 @@
       </header>
 
       <!-- In a photo: which angle on the scene. -->
-      <div class="views" id="angles" role="group" data-group="angle" data-t-label="angle" hidden></div>
-
-      <div class="views" id="views" role="group" data-t-label="view">
-        <button data-view="front" data-t="viewFront"></button>
-        <button data-view="threeQuarter" data-t="viewThree"></button>
-        <button data-view="spine" data-t="viewSpine"></button>
-        <button data-view="back" data-t="viewBack"></button>
-      </div>
-
       <!-- First screen: one action. -->
       <section class="hero" id="hero">
         <h1 data-t="heroTitle"></h1>
@@ -92,6 +83,20 @@
       <!-- In a scene: one panel, the same tabs wherever they apply. -->
       <aside class="panel" id="panel" hidden>
         <!-- Every place, small: the current one ringed. Tap to jump; the full grid behind "All". -->
+        <!-- The view of this place: a labelled row under the picture, where
+             controls are expected, not floating on the photo where it reads as
+             part of the picture. -->
+        <div class="viewrow">
+          <span class="viewlabel" data-t="viewLabel"></span>
+        <div class="views" id="angles" role="group" data-group="angle" data-t-label="angle" hidden></div>
+
+        <div class="views" id="views" role="group" data-t-label="view">
+          <button data-view="front" data-t="viewFront"></button>
+          <button data-view="threeQuarter" data-t="viewThree"></button>
+          <button data-view="spine" data-t="viewSpine"></button>
+          <button data-view="back" data-t="viewBack"></button>
+        </div>
+        </div>
         <nav class="strip" id="strip" data-t-label="allPlaces"></nav>
         <div class="card">
         <div class="tabs" role="tablist" id="tabs">
