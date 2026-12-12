@@ -15,14 +15,18 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const base = `${import.meta.env.BASE_URL}shots/`;
 const D2R = Math.PI / 180;
 
-// `petals`: how many blossom petals drift through the frame. `dof` is the
-// lens the photograph was taken with, for shots rendered before it was
+// Each shot is one angle on one scene. `density` scales how many particles
+// an effect puts in the frame (a close view sees less air). `effect` is what
+// the scene opens with. `dof` is the lens, for shots rendered before it was
 // written into their .json.
 export const SHOTS = [
-  { id: 'grass-standing', label: 'shotGrassStanding', tone: '#55683a', petals: 26, dof: { fstop: 2.4, lens: 85 } },
-  { id: 'grass-close', label: 'shotGrassClose', tone: '#4c6a3a', petals: 14, dof: { fstop: 5.6, lens: 70 } },
-  { id: 'grass-flat', label: 'shotGrassFlat', tone: '#3f5a33', petals: 12, dof: { fstop: 4, lens: 50 } },
+  { id: 'grass-standing', scene: 'grass', angle: 'standing', density: 1, dof: { fstop: 2.4, lens: 85 } },
+  { id: 'grass-close', scene: 'grass', angle: 'close', density: 0.55, dof: { fstop: 5.6, lens: 70 } },
+  { id: 'grass-flat', scene: 'grass', angle: 'above', density: 0.45, dof: { fstop: 4, lens: 50 } },
 ];
+export const PHOTO_SCENES = [{ id: 'grass', label: 'sceneGrass', tone: '#55683a', effect: 'petals' }];
+export const ANGLE_LABELS = { standing: 'angleStanding', close: 'angleClose', above: 'angleAbove' };
+export const shotsOf = (scene) => SHOTS.filter((x) => x.scene === scene);
 
 export { fromBlender };
 export const shotFile = (id, suffix) => `${base}${id}${suffix}`;
@@ -183,7 +187,20 @@ export function shotRig(shot, book) {
   const lens = meta.dof?.lens ?? entry.dof?.lens ?? 18 / Math.tan((meta.camera.fovY * D2R) / 2);
   const focus = meta.dof?.focus ?? camera.position.clone().setFromMatrixPosition(camera.matrixWorld).distanceTo(new THREE.Vector3().setFromMatrixPosition(copy.matrix));
   const dof = { lens, fstop: meta.dof?.fstop ?? entry.dof?.fstop ?? 4, focus, sensor: meta.dof?.sensor ?? 36 };
-  return { scene, camera, copy, W, H, standing, dof, grassTop: meta.grass?.top ?? 0.09, petals: entry.petals ?? 0 };
+  return {
+    id: shot.id,
+    scene,
+    camera,
+    copy,
+    book,
+    W,
+    H,
+    standing,
+    dof,
+    grassTop: meta.grass?.top ?? 0.09,
+    density: entry.density ?? 1,
+    film: { cube: shot.film, size: meta.film.size, low: meta.film.low, stops: meta.film.stops },
+  };
 }
 
 // Draw `book` (a group built by buildBook, with userData.dims) into the shot.

@@ -277,3 +277,8 @@ sheet in a photo; the view buttons and frame sizes vanished).
 - Whether "Bookstage" clashes with an existing product name.
 - Real-device performance on a budget Android phone. So far it has only been
   run in desktop headless Chrome with software rendering.
+
+## Photo navigation and effects (Dec 2026)
+- The strip shows one chip per photo scene (Grass). Its angles (Standing, Close, From above) are buttons on the photo itself, like the 3D views. Each scene remembers the angle last looked at. More scenes add chips, not rows of variants.
+- Photo mode's dock is Cover, Book, Effects, Download (Effects takes Adjust's slot; Adjust is 3D only).
+- One effects engine (src/effects.js) replaces the petals layer: petals, leaves, snow, rain, light motes, or none. Amount and wind sliders. Every particle is 3D in the scene's own space, lit by its sky and sun, developed through its film, blurred by its lens; petals and leaves land on a lying book; rain is drawn as the streak a 1/50 s shutter would see. With no effect, the play button and Video type are hidden.

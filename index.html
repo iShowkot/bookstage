@@ -21,6 +21,7 @@
         <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zm0 0v18m8-13.5-8 4.5-8-4.5" /></symbol>
         <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></symbol>
         <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></symbol>
+        <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5zM18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
@@ -35,6 +36,9 @@
         </a>
         <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
       </header>
+
+      <!-- In a photo: which angle on the scene. -->
+      <div class="views" id="angles" role="group" data-group="angle" data-t-label="angle" hidden></div>
 
       <div class="views" id="views" role="group" data-t-label="view">
         <button data-view="front" data-t="viewFront"></button>
@@ -63,6 +67,7 @@
           <button data-open="cover" aria-expanded="false"><canvas id="coverThumb" width="56" height="80" aria-hidden="true"></canvas><span data-t="tabCover"></span></button>
           <button data-open="book" aria-expanded="false"><svg class="ic"><use href="#i-book" /></svg><span data-t="tabBook"></span></button>
           <button data-open="scene" aria-expanded="false"><svg class="ic"><use href="#i-tune" /></svg><span data-t="tabAdjust"></span></button>
+          <button data-open="effects" aria-expanded="false"><svg class="ic"><use href="#i-spark" /></svg><span data-t="tabEffects"></span></button>
           <button class="cta" data-open="export" aria-expanded="false"><svg class="ic"><use href="#i-download" /></svg><span data-t="tabExport"></span></button>
         </div>
       </div>
@@ -136,6 +141,22 @@
           </div>
           <label class="field" id="lightField"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
           <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
+        </div>
+
+        <div class="pane" data-pane="effects" hidden>
+          <div class="chips" data-group="effect" id="effectChips">
+            <button data-value="none" data-t="effectNone"></button>
+            <button data-value="petals" data-t="effectPetals"></button>
+            <button data-value="leaves" data-t="effectLeaves"></button>
+            <button data-value="snow" data-t="effectSnow"></button>
+            <button data-value="rain" data-t="effectRain"></button>
+            <button data-value="air" data-t="effectAir"></button>
+          </div>
+          <div id="effectControls">
+            <label class="field"><span data-t="effectAmount"></span><input id="amount" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
+            <label class="field"><span data-t="effectWind"></span><input id="wind" type="range" min="-1" max="1" step="0.05" value="0" /></label>
+          </div>
+          <p class="help" data-t="effectHelp"></p>
         </div>
 
         <div class="pane" data-pane="export" hidden>
