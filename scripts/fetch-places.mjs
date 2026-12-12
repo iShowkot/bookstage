@@ -37,6 +37,62 @@ async function get(url, tries = 3) {
   }
 }
 
+// Lighting needs very little detail, and a 1k HDR is 1.3 MB: a minute on a
+// slow mobile connection. This reads a Radiance .hdr, averages it down by
+// `by` in each direction and writes it back uncompressed (about 130 kB).
+function shrinkHdr(buf, by) {
+  let at = buf.indexOf('\n\n') + 2;
+  const end = buf.indexOf('\n', at);
+  const m = /-Y (\d+) \+X (\d+)/.exec(buf.toString('latin1', at, end));
+  if (!m) throw new Error('unexpected .hdr layout');
+  const H = +m[1];
+  const W = +m[2];
+  at = end + 1;
+  const px = new Float64Array(W * H * 3);
+  const line = new Uint8Array(W * 4);
+  for (let y = 0; y < H; y++) {
+    if (buf[at] === 2 && buf[at + 1] === 2 && !(buf[at + 2] & 0x80)) {
+      at += 4; // run-length scanline: the four channels follow one after another
+      for (let ch = 0; ch < 4; ch++) {
+        for (let x = 0; x < W; ) {
+          let n = buf[at++];
+          if (n > 128) {
+            const v = buf[at++];
+            for (n -= 128; n--; ) line[x++ * 4 + ch] = v;
+          } else while (n--) line[x++ * 4 + ch] = buf[at++];
+        }
+      }
+    } else {
+      line.set(buf.subarray(at, at + W * 4));
+      at += W * 4;
+    }
+    for (let x = 0; x < W; x++) {
+      const f = line[x * 4 + 3] ? Math.pow(2, line[x * 4 + 3] - 136) : 0;
+      for (let ch = 0; ch < 3; ch++) px[(y * W + x) * 3 + ch] = line[x * 4 + ch] * f;
+    }
+  }
+  const w = Math.floor(W / by);
+  const h = Math.floor(H / by);
+  const out = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = [0, 0, 0];
+      for (let j = 0; j < by; j++) for (let i = 0; i < by; i++) for (let ch = 0; ch < 3; ch++) c[ch] += px[((y * by + j) * W + x * by + i) * 3 + ch];
+      const v = c.map((s) => s / (by * by));
+      const top = Math.max(...v);
+      const o = (y * w + x) * 4;
+      if (top > 1e-32) {
+        let e = Math.ceil(Math.log2(top));
+        if (top * Math.pow(2, 8 - e) >= 256) e++;
+        for (let ch = 0; ch < 3; ch++) out[o + ch] = Math.min(255, Math.floor(v[ch] * Math.pow(2, 8 - e)));
+        out[o + 3] = e + 128;
+      }
+    }
+  }
+  if (out[0] === 2 && out[1] === 2) out[0] = 3; // must not look like a run-length marker
+  return Buffer.concat([Buffer.from(`#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${h} +X ${w}\n`), out]);
+}
+
 async function one({ id, asset }) {
   const f = (kind) => path.join(out, `${id}-${kind}`);
   const wanted = ['light.hdr', '4k.webp', '2k.webp', 'thumb.webp'];
@@ -51,7 +107,7 @@ async function one({ id, asset }) {
   const hdrUrl = files.hdri?.['1k']?.hdr?.url ?? `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/${asset}_1k.hdr`;
   const jpgUrl = files.tonemapped?.url ?? `https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/${asset}.jpg`;
 
-  await writeFile(f('light.hdr'), await get(hdrUrl));
+  await writeFile(f('light.hdr'), shrinkHdr(await get(hdrUrl), 4));
   const jpg = await get(jpgUrl);
   // A 360° image is twice as wide as tall. The thumbnail is cut from the
   // middle, which is the direction the place faces by default.

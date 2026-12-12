@@ -269,10 +269,9 @@ function initControls() {
 
   // Scene
   buildRail();
-  paintScene = group('scene', () => stage.sceneId, (v) => {
+  paintScene = group('scene', () => stage.wanted ?? stage.sceneId, (v) => {
     stage.controls.autoRotate = false;
-    stage.setScene(v);
-    syncScene();
+    changeScene(v);
   });
   group('pose', () => state.pose, (v) => ((state.pose = v), stage.setPose(v)));
   $('#light').addEventListener('input', (e) => stage.setLightAngle(e.target.valueAsNumber));
@@ -297,6 +296,17 @@ function initControls() {
 }
 
 // Show only the controls the current scene can honour.
+// Switch scene. A place may take a while to arrive on a slow connection; its
+// chip shows that it is on the way and the stage changes once it is whole.
+function changeScene(id) {
+  const chip = $(`.rail [data-value="${id}"]`);
+  chip?.setAttribute('aria-busy', 'true');
+  return stage.setScene(id).then(() => {
+    chip?.removeAttribute('aria-busy');
+    if (stage.sceneId === id) syncScene();
+  });
+}
+
 function syncScene() {
   const def = SCENES[stage.sceneId];
   $('#views').hidden = !def.views;
@@ -552,10 +562,8 @@ else stage.start();
 const START = PLACE_ORDER[0];
 if (!navigator.connection?.saveData && !params.has('studio')) {
   const go = () => {
-    if (stage.sceneId !== 'studio') return;
-    stage.setScene(START);
-    paintScene();
-    syncScene();
+    if ((stage.wanted ?? stage.sceneId) !== 'studio') return;
+    changeScene(START).then(paintScene);
   };
   if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
   else setTimeout(go, 300);

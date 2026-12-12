@@ -288,6 +288,7 @@ export class Stage {
     this.options = {};
     this.looks = {}; // per place: turn, background blur, brightness
     this.place = null;
+    this.wanted = null;
     this.pullBack = 1; // >1 leaves room around the book (first screen)
     this.pose = 'standing';
     this.shadowOn = true;
@@ -305,7 +306,26 @@ export class Stage {
     return this.options[this.sceneId];
   }
 
+  // A place is downloaded first and shown only once it is whole, so on a slow
+  // connection the writer keeps looking at the scene they had, not at a
+  // blank backdrop.
   setScene(id) {
+    const def = SCENES[id];
+    this.wanted = id;
+    if (!def.place || this.place?.id === def.place) {
+      this.enterScene(id);
+      return this.ready;
+    }
+    this.ready = loadPlace(placeById(def.place), SMALL())
+      .catch(() => null)
+      .then((got) => {
+        if (this.wanted !== id) return got?.backdrop?.dispose(); // moved on while it loaded
+        this.enterScene(id, got);
+      });
+    return this.ready;
+  }
+
+  enterScene(id, got) {
     if (this.set) {
       this.scene.remove(this.set.group);
       disposeTree(this.set.group);
@@ -338,8 +358,14 @@ export class Stage {
     this.applyShadow();
     this.arrange();
     this.frame();
-    this.ready = def.place ? this.applyPlace(id) : this.applyEnv(id);
-    return this.ready;
+    if (!def.place) {
+      this.ready = this.applyEnv(id);
+      return;
+    }
+    if (got) this.place = got;
+    this.scene.environment = this.place?.env ?? this.fallbackEnv;
+    this.applyLook();
+    this.ready = Promise.resolve();
   }
 
   async applyEnv(id) {
@@ -359,23 +385,6 @@ export class Stage {
 
   get look() {
     return this.looks[this.sceneId];
-  }
-
-  async applyPlace(id) {
-    const def = SCENES[id];
-    let got;
-    try {
-      got = await loadPlace(placeById(def.place), SMALL());
-    } catch {
-      this.scene.environment = this.fallbackEnv;
-      this.dirty = true;
-      return;
-    }
-    if (this.sceneId !== id) return got.backdrop?.dispose(); // moved on while it loaded
-    this.place?.backdrop?.dispose();
-    this.place = got;
-    this.scene.environment = got.env;
-    this.applyLook();
   }
 
   // Everything about a place the writer can change: which way it faces, how
