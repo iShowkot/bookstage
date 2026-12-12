@@ -26,7 +26,7 @@
     </svg>
 
     <main class="stage" id="stage">
-      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div></div></div>
+      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div><button class="play" id="motion" aria-pressed="true" hidden><svg class="ic on"><use href="#i-pause" /></svg><svg class="ic off"><use href="#i-play" /></svg></button></div></div>
 
       <header class="top">
         <a class="mark" href="./" aria-label="Bookstage">
@@ -35,12 +35,6 @@
         </a>
         <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
       </header>
-
-      <!-- In a photo: still, or the petals falling. -->
-      <div class="views motion" id="motion" role="group" data-t-label="motion" hidden>
-        <button data-motion="still"><svg class="ic"><use href="#i-pause" /></svg><span data-t="motionStill"></span></button>
-        <button data-motion="falling"><svg class="ic"><use href="#i-play" /></svg><span data-t="motionFalling"></span></button>
-      </div>
 
       <div class="views" id="views" role="group" data-t-label="view">
         <button data-view="front" data-t="viewFront"></button>

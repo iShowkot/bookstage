@@ -294,7 +294,7 @@ function initControls() {
     if (v === state.space) return;
     changeScene(v === 'photo' ? lastShot || shotsHere[0] : last3d || PLACE_ORDER[0]).then(paintScene);
   });
-  $$('#motion button').forEach((b) => b.addEventListener('click', () => setMotion(b.dataset.motion)));
+  $('#motion').addEventListener('click', () => setMotion(state.motion === 'falling' ? 'still' : 'falling'));
   document.addEventListener('visibilitychange', () => setMotion(state.motion));
 
   // Views
@@ -414,7 +414,11 @@ let raf = 0;
 let lastTick = 0;
 function setMotion(motion) {
   state.motion = motion;
-  $$('#motion button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === motion)));
+  // One button: pressed while the petals fall. Its name says what a press will do.
+  const btn = $('#motion');
+  btn.setAttribute('aria-pressed', String(motion === 'falling'));
+  btn.setAttribute('aria-label', t(motion === 'falling' ? 'pausePetals' : 'playPetals'));
+  btn.title = btn.getAttribute('aria-label');
   const run = motion === 'falling' && hasPetals() && !STILL && !document.hidden && !recording;
   if (run && !raf) {
     lastTick = 0;
