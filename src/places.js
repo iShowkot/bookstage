@@ -19,8 +19,8 @@ export const PLACES = [
   { id: 'pier', turn: 180, asset: 'lake_pier', label: 'placePier', surface: 'planks', wood: 'weathered', standIn: 'sunset', tone: '#d79a6a' },
   { id: 'lakeside', turn: 270, asset: 'lakeside', label: 'placeLakeside', surface: 'stone', standIn: 'park', tone: '#5f8fb5' },
   { id: 'garden', asset: 'garden_nook', label: 'placeGarden', surface: 'planks', wood: 'weathered', standIn: 'forest', tone: '#6f8f52' },
-  { id: 'park', asset: 'rooitou_park', label: 'placePark', surface: 'planks', wood: 'oak', standIn: 'park', tone: '#b8a04e' },
-  { id: 'waterfront', asset: 'golden_bay', label: 'placeWaterfront', surface: 'stone', standIn: 'dawn', tone: '#3b4f7a' },
+  { id: 'park', turn: 270, asset: 'rooitou_park', label: 'placePark', surface: 'planks', wood: 'oak', standIn: 'park', tone: '#b8a04e' },
+  { id: 'waterfront', turn: 270, asset: 'golden_bay', label: 'placeWaterfront', surface: 'stone', standIn: 'dawn', tone: '#3b4f7a' },
 ];
 
 export const placeById = (id) => PLACES.find((p) => p.id === id);

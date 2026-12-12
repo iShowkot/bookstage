@@ -115,17 +115,24 @@ explore.
 ## Real places
 
 - **Nine photographed places**: café, restaurant, reading room, lounge, lake
-  pier, lakeside, garden, park at dusk, evening waterfront. All are Poly Haven
+  pier, lakeside, garden, park, harbour at night. All are Poly Haven
   360° captures (CC0); each id was checked against polyhaven.com.
 - **The files are downloaded at build time, not committed.** `npm run places`
   fetches each place and writes a 1k HDR for light, a 4k and a 2k WebP
   backdrop, and a thumbnail. The deploy workflow runs it and caches the
   result. This keeps the repository small, and it is also the only route
   available: the build environment cannot reach Poly Haven.
-- **4k backdrop on desktop, 2k on phones, no 8k.** The backdrop is always
-  shown out of focus, as a portrait lens would render it, so 8k buys little
-  and costs a lot of mobile data for an audience largely on metered
-  connections.
+- **2k backdrop first, 4k only on a fast connection, no 8k.** Measured on the
+  live site from Dhaka: a 1 MB backdrop took over a minute on a slow
+  connection, and the original 1.3 MB lighting file about a minute. The
+  lighting file is now averaged down to about 100 kB at build time, the 2k
+  backdrop (about 200 kB) loads first, and a place appears in a few seconds.
+  The backdrop is out of focus anyway, as a portrait lens would render it.
+- **A place is shown only once it has fully arrived.** Until then the previous
+  scene stays and the chip pulses.
+- **Exposure is set for the sunlit side in direct sun**, and the cover's
+  mirror-like sheen is turned down in places, after both washed out covers in
+  the first live review.
 - **The book rests on a small built surface** (round wooden table, slatted
   table or stone slab) in front of the photograph, rather than on the
   photograph's own ground. A 360° capture is taken from standing height, so
@@ -186,6 +193,5 @@ What changed:
 ## Not yet verified
 
 - Whether "Bookstage" clashes with an existing product name.
-- How the nine places look with their real photographs (see NEXT.md).
 - Real-device performance on a budget Android phone. So far it has only been
   run in desktop headless Chrome with software rendering.

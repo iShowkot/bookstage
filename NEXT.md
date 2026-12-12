@@ -2,25 +2,19 @@
 
 A running hand-off note for whoever (or whichever session) picks this up.
 
-## First: look at the real places on the live site
+## Places: seen and tuned on the live site (12 Dec 2026)
 
-The nine photographed places are downloaded by the deploy workflow, not in the
-build environment, so **nobody has yet seen them with their real photographs**.
-The pipeline was tested end to end with synthetic test files and with the
-low-detail stand-ins. After the first deploy:
+All nine download in the deploy workflow and were checked on the live site at
+four directions each. Each now opens facing its best side (`turn` in
+`src/places.js`). Still worth doing:
 
-1. Check the workflow run. The "places" step prints one line per place and
-   raises a warning if any failed to download.
-2. Open each place. Set a good default direction for each (`turn` in
-   `Stage.looks`, could move into `src/places.js`) so the best part of the
-   photograph sits behind the book.
-3. Watch for a grey sheen on the cover in very bright places; lower the
-   exposure target or the cover's reflectance in places if it shows.
-4. Judge the default background blur (0.1) against real photographs.
+- The surfaces are the weakest part of each picture: procedural wood and
+  stone next to a real photograph. Scanned materials are the next step.
+- The stone slab is too bright in the night harbour.
+- Check on a real phone; the review was done in a desktop pane.
 
-If the build environment needs the files directly, allow `api.polyhaven.com`
-and `dl.polyhaven.org` in the session's network settings and run
-`npm run places`.
+The build environment still cannot reach Poly Haven, so review happens on the
+live site after each deploy.
 
 ## Realism, still to do
 
