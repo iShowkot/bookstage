@@ -10,6 +10,9 @@ on:
       scale:
         description: Render size, percent
         default: '100'
+      passes:
+        description: all, or shade to redo only the shading maps
+        default: 'all'
 permissions:
   contents: write
 concurrency:
@@ -26,6 +29,7 @@ jobs:
     env:
       SHOT: ${{ matrix.shot }}
       SCALE: ${{ github.event.inputs.scale || '100' }}
+      PASSES: ${{ github.event.inputs.passes || 'shade' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

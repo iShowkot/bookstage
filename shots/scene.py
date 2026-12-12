@@ -26,6 +26,8 @@ args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 SHOT = args[0] if args else "flat"
 SCALE = int(args[1]) if len(args) > 1 else 100
 LAYERS = len(args) > 2 and args[2] == "layers"
+# PASSES=shade renders only the shading map, to redo it without the rest.
+ONLY_SHADE = os.environ.get("PASSES") == "shade"
 OUT = os.path.join(HERE, "out")
 ART = os.path.join(HERE, "art")
 rng = random.Random(7)
@@ -414,7 +416,8 @@ NAME = f"grass-{SHOT}"
 
 # 1. The finished photograph, with the sample book in it. This is the
 #    picture that was approved, and the target the browser has to match.
-render(f"{NAME}.jpg")
+if not ONLY_SHADE:
+    render(f"{NAME}.jpg")
 
 if LAYERS:
     import json
@@ -450,59 +453,64 @@ if LAYERS:
     for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission"):
         setattr(slab, flag, False)
 
-    # The film response (view transform, look and exposure) as a lookup cube,
-    # so the browser can develop its book exactly as this picture was developed.
-    # Input is scene light on a log scale: 0.18 * 2^(low + t * stops).
-    FILM, FILM_LOW, FILM_STOPS = 32, -10.0, 16.0
-    g = np.linspace(0, 1, FILM, dtype=np.float32)
-    lin = 0.18 * 2.0 ** (FILM_LOW + g * FILM_STOPS)
-    lin[0] = 0.0
-    cube = np.ones((FILM, FILM * FILM, 4), dtype=np.float32)  # rows: green; columns: red within blue slices
-    cube[..., 0] = np.tile(lin, FILM)[None, :]
-    cube[..., 1] = lin[:, None]
-    cube[..., 2] = np.repeat(lin, FILM)[None, :]
-    film = bpy.data.images.new("film", FILM * FILM, FILM, alpha=False, float_buffer=True)
-    film.pixels.foreach_set(cube.ravel())
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGB"
-    scene.render.image_settings.color_depth = "8"
-    film.save_render(os.path.join(OUT, f"{NAME}-film.png"), scene=scene)
+    if not ONLY_SHADE:
+        # The film response (view transform, look and exposure) as a lookup cube,
+        # so the browser can develop its book exactly as this picture was developed.
+        # Input is scene light on a log scale: 0.18 * 2^(low + t * stops).
+        FILM, FILM_LOW, FILM_STOPS = 32, -10.0, 16.0
+        g = np.linspace(0, 1, FILM, dtype=np.float32)
+        lin = 0.18 * 2.0 ** (FILM_LOW + g * FILM_STOPS)
+        lin[0] = 0.0
+        cube = np.ones((FILM, FILM * FILM, 4), dtype=np.float32)  # rows: green; columns: red within blue slices
+        cube[..., 0] = np.tile(lin, FILM)[None, :]
+        cube[..., 1] = lin[:, None]
+        cube[..., 2] = np.repeat(lin, FILM)[None, :]
+        film = bpy.data.images.new("film", FILM * FILM, FILM, alpha=False, float_buffer=True)
+        film.pixels.foreach_set(cube.ravel())
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_mode = "RGB"
+        scene.render.image_settings.color_depth = "8"
+        film.save_render(os.path.join(OUT, f"{NAME}-film.png"), scene=scene)
 
-    # A small copy of the sky that lights the scene, for the browser's book,
-    # with the sun taken out of it and described separately.
-    sky_sun = None
-    try:
-        small = bpy.data.images.load(assets.hdri("rooitou_park", "4k")).copy()
-        small.scale(256, 128)
-        px = np.empty(256 * 128 * 4, dtype=np.float32)
-        small.pixels.foreach_get(px)
-        px = px.reshape(128, 256, 4)
-        direction, energy = skylight.split_sun(px, 200)
-        if direction:
-            sky_sun = {"direction": direction, "irradiance": [e * bg.inputs[1].default_value for e in energy]}
-        small.pixels.foreach_set(px.ravel())
-        small.filepath_raw = os.path.join(OUT, f"{NAME}-sky.hdr")
-        small.file_format = "HDR"
-        small.save()
-    except Exception as e:  # noqa: BLE001
-        log("sky not written:", str(e)[:80])
+        # A small copy of the sky that lights the scene, for the browser's book,
+        # with the sun taken out of it and described separately.
+        sky_sun = None
+        try:
+            small = bpy.data.images.load(assets.hdri("rooitou_park", "4k")).copy()
+            small.scale(256, 128)
+            px = np.empty(256 * 128 * 4, dtype=np.float32)
+            small.pixels.foreach_get(px)
+            px = px.reshape(128, 256, 4)
+            direction, energy = skylight.split_sun(px, 200)
+            if direction:
+                sky_sun = {"direction": direction, "irradiance": [e * bg.inputs[1].default_value for e in energy]}
+            small.pixels.foreach_set(px.ravel())
+            small.filepath_raw = os.path.join(OUT, f"{NAME}-sky.hdr")
+            small.file_format = "HDR"
+            small.save()
+        except Exception as e:  # noqa: BLE001
+            log("sky not written:", str(e)[:80])
 
-    # 2. The place without the book, but still wearing the book's shadow.
-    book.visible_camera = False
-    slab.hide_render = True
-    render(f"{NAME}-plate.jpg")
+        # 2. The place without the book, but still wearing the book's shadow.
+        book.visible_camera = False
+        slab.hide_render = True
+        render(f"{NAME}-plate.jpg")
 
-    # 3. Everything that can come in front of a book: the same picture with a
-    #    book-shaped hole cut through it, soft where blades and blur cross it.
-    slab.hide_render = False
-    slab.is_holdout = True
-    render(f"{NAME}-front.webp", "WEBP", alpha=True)
+        # 3. Everything that can come in front of a book: the same picture with a
+        #    book-shaped hole cut through it, soft where blades and blur cross it.
+        slab.hide_render = False
+        slab.is_holdout = True
+        render(f"{NAME}-front.webp", "WEBP", alpha=True)
 
     # 4. How the place shades a book lying there: blade and petal shadows,
-    #    and the shade of the grass around it. Rendered on the white stand-in
-    #    with and without the surroundings; the ratio is the shading.
-    slab.is_holdout = False
-    book.hide_render = True
+    #    and the shade of the grass around it. Rendered on the sample book
+    #    itself, painted plain, with and without the surroundings; the ratio
+    #    is the shading. (The larger stand-in would put the book's sides in
+    #    the wrong place on screen.)
+    slab.hide_render = True
+    book.hide_render = False
+    book.visible_camera = True
+    bpy.context.view_layer.material_override = white
     others = [o for o in col.objects if o not in (slab, cam, sun, book)]
     for o in others:
         o.visible_camera = False
@@ -512,6 +520,7 @@ if LAYERS:
     for o in others:
         o.hide_render = True
     render(f"{NAME}-bare.exr", "OPEN_EXR", samples=24)
+    bpy.context.view_layer.material_override = None
 
     def pixels(name):
         im = bpy.data.images.load(os.path.join(OUT, name))
@@ -536,22 +545,23 @@ if LAYERS:
     for f in (f"{NAME}-lit.exr", f"{NAME}-bare.exr"):
         os.remove(os.path.join(OUT, f))
 
-    # 5. What the browser needs to stand its own book in exactly the same place.
-    def rows(m):
-        return [list(r) for r in m]
+    if not ONLY_SHADE:
+        # 5. What the browser needs to stand its own book in exactly the same place.
+        def rows(m):
+            return [list(r) for r in m]
 
-    sun_dir = sun.matrix_world.to_quaternion() @ Vector((0, 0, 1))
-    json.dump(
-        {
-            "size": [scene.render.resolution_x, scene.render.resolution_y],
-            "camera": {"matrix": rows(cam.matrix_world), "fovY": math.degrees(2 * math.atan(cam.data.sensor_width / 2 / cam.data.lens * min(1, scene.render.resolution_y / scene.render.resolution_x)))},
-            "book": {"matrix": rows(book.matrix_world), "size": [BW, BH, BT], "pose": "standing" if SHOT == "standing" else "lying"},
-            "slab": {"matrix": rows(slab.matrix_world), "size": [SW, SH, BT]},
-            "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
-            "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value, "sun": sky_sun},
-            "film": {"size": FILM, "low": FILM_LOW, "stops": FILM_STOPS},
-        },
-        open(os.path.join(OUT, f"{NAME}.json"), "w"),
-        indent=1,
-    )
-    log("layers written")
+        sun_dir = sun.matrix_world.to_quaternion() @ Vector((0, 0, 1))
+        json.dump(
+            {
+                "size": [scene.render.resolution_x, scene.render.resolution_y],
+                "camera": {"matrix": rows(cam.matrix_world), "fovY": math.degrees(2 * math.atan(cam.data.sensor_width / 2 / cam.data.lens * min(1, scene.render.resolution_y / scene.render.resolution_x)))},
+                "book": {"matrix": rows(book.matrix_world), "size": [BW, BH, BT], "pose": "standing" if SHOT == "standing" else "lying"},
+                "slab": {"matrix": rows(slab.matrix_world), "size": [SW, SH, BT]},
+                "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
+                "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value, "sun": sky_sun},
+                "film": {"size": FILM, "low": FILM_LOW, "stops": FILM_STOPS},
+            },
+            open(os.path.join(OUT, f"{NAME}.json"), "w"),
+            indent=1,
+        )
+        log("layers written")
