@@ -101,7 +101,7 @@ if SHOT == "standing":
 else:
     # Lying in the grass, resting on the turf with one corner slightly up.
     book.rotation_euler = Euler((math.radians(5), math.radians(-3), math.radians(18)), "XYZ")
-    book.location = (0, 0, 0.026)
+    book.location = (0, 0, 0.03)
 bpy.context.view_layer.update()
 
 # The book's outline on the ground, for keeping grass out from under it.
@@ -220,22 +220,28 @@ def field(n, x, y, keep):
     return np.column_stack([p, np.zeros(len(p))])
 
 
-lawn = load_parts("grass_bermuda_01")
-clumps = load_parts("grass_medium_01", keep=["mid", "small", "tall", "tiny"])
+turf = load_parts("grass_medium_01", keep=["large", "mid", "small"])
+fine = load_parts("grass_medium_01", keep=["tiny"])
+stalks = load_parts("grass_bermuda_01", keep=["seedling", "single", "medium"])
 weeds = load_parts("dandelion_01", keep=["_c_", "_d_", "_e_"])
 blooms = load_parts("celandine_01")
 
-# Short lawn everywhere, thick near the book and thinner into the distance
-# where it is out of focus anyway. None under the book.
-edge = 0.012
-near = field(42000, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > edge)
-far = field(60000, (-4.5, 4.5), (1.6, 9.0), lambda p: np.ones(len(p), bool))
-front = field(9000, (-1.6, 1.6), (-2.6, -1.3), lambda p: np.ones(len(p), bool))
-scatter("lawn", np.vstack([near, far, front]), lawn, (0.75, 1.3))
-# Longer tufts and wild flowers stand a little away from the book so it stays readable.
-scatter("clumps", field(700, (-3, 3), (-1.2, 6), lambda p: footprint_distance(p) > 0.16), clumps, (0.7, 1.15), 0.06)
-scatter("weeds", field(70, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.14), weeds, (0.7, 1.1), 0.05)
-scatter("blooms", field(60, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.2), blooms, (0.6, 1.0), 0.05)
+# The scanned clumps are knee-high meadow grass. Scaled down they make a
+# lawn a few centimetres deep, which a book can lie in and still be seen.
+LAWN = (0.36, 0.5)
+gap = 0.05  # clumps this close to the book would push blades through it
+near = field(2600, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap)
+far = field(9000, (-5, 5), (1.6, 10.0), lambda p: np.ones(len(p), bool))
+front = field(700, (-1.6, 1.6), (-2.6, -1.3), lambda p: np.ones(len(p), bool))
+scatter("lawn", np.vstack([near, far, front]), turf, LAWN, 0.05)
+# Small tufts fill right up to the book's edge and lean over it.
+ring = field(40000, (-0.4, 0.4), (-0.4, 0.4), lambda p: (footprint_distance(p) > 0.004) & (footprint_distance(p) < gap + 0.03))
+scatter("edge", ring[:900], fine, (0.5, 0.8), 0.18)
+scatter("fill", field(5000, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap), fine, (0.5, 0.9), 0.1)
+# A few seed stalks and wild flowers, kept clear of the book so it stays readable.
+scatter("stalks", field(160, (-2.5, 2.5), (-1.0, 5), lambda p: footprint_distance(p) > 0.14), stalks, (0.6, 0.9), 0.08)
+scatter("weeds", field(60, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.16), weeds, (0.45, 0.7), 0.05)
+scatter("blooms", field(50, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.2), blooms, (0.4, 0.65), 0.05)
 
 # ---------- soil under the grass ----------
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 4, 0))
@@ -305,7 +311,7 @@ for _ in range(520):
     p = np.array([[foot_c.x + math.cos(a) * r, foot_c.y + math.sin(a) * r * 1.3]])
     if footprint_distance(p)[0] < 0.015:
         continue
-    petal((p[0][0], p[0][1], rng.uniform(0.02, 0.075)), (rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9), rng.uniform(0, math.tau)))
+    petal((p[0][0], p[0][1], rng.uniform(0.03, 0.065)), (rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9), rng.uniform(0, math.tau)))
 # Resting on the book.
 if SHOT != "standing":
     for u, v in [(-0.28, 0.36), (0.33, -0.4), (0.36, 0.12), (-0.38, -0.2), (0.1, 0.44)]:
@@ -331,7 +337,7 @@ try:
     wn.links.new(coord.outputs["Generated"], mapping.inputs[0])
     wn.links.new(mapping.outputs[0], env.inputs[0])
     wn.links.new(env.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = 0.9
+    bg.inputs[1].default_value = 1.3
     log("hdri loaded")
 except Exception as e:  # noqa: BLE001
     log("hdri MISSING, plain sky:", str(e)[:80])
@@ -340,10 +346,10 @@ except Exception as e:  # noqa: BLE001
 
 # A low warm sun from behind and to the side, the light people wait for.
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 3.2
+sun.data.energy = 4.0
 sun.data.color = (1, 0.86, 0.68)
 sun.data.angle = math.radians(2.5)
-sun.rotation_euler = (math.radians(62), 0, math.radians(-128))
+sun.rotation_euler = (math.radians(48), 0, math.radians(-140))
 col.objects.link(sun)
 
 # ---------- camera ----------
@@ -353,9 +359,9 @@ scene.camera = cam
 centre = book.matrix_world.translation.copy()
 VIEWS = {
     # where the camera sits, what it looks at, lens (mm), aperture
-    "flat": (Vector((0.07, -0.34, 0.52)), centre + Vector((0, 0.015, 0)), 50, 4.0),
-    "close": (Vector((-0.3, -0.5, 0.2)), centre + Vector((0, 0.02, 0)), 70, 2.8),
-    "standing": (Vector((0.16, -0.95, 0.2)), centre + Vector((0, 0, 0.012)), 85, 2.4),
+    "flat": (Vector((0.05, -0.3, 0.56)), centre + Vector((0, 0.01, 0)), 50, 4.0),
+    "close": (Vector((-0.26, -0.5, 0.26)), centre + Vector((0, 0.02, 0)), 70, 2.8),
+    "standing": (Vector((0.14, -0.95, 0.3)), centre + Vector((0, 0, 0.0)), 85, 2.4),
 }
 pos, look, lens, fstop = VIEWS[SHOT]
 cam.location = pos
@@ -382,6 +388,7 @@ try:
     scene.view_settings.look = "AgX - Medium High Contrast"
 except Exception as e:  # noqa: BLE001
     log("look not set:", e)
+scene.view_settings.exposure = 0.9
 scene.render.image_settings.file_format = "JPEG"
 scene.render.image_settings.quality = 92
 os.makedirs(OUT, exist_ok=True)
