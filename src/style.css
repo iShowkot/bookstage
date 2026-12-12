@@ -452,7 +452,6 @@ input[type="range"] { width: 100%; accent-color: var(--text); min-height: 44px; 
 }
 
 
-/* On a phone in a scene, the top bar holds only back, where, and Save. */
-@media (max-width: 520px) {
-  body[data-mode="scene"] .topright .round { display: none; }
-}
+/* While making a mockup the top bar holds only all places, where you are,
+   and Save. The source link lives on the first screen and in the footer. */
+body:not([data-mode="hero"]) .topright .round { display: none; }
