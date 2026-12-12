@@ -13,6 +13,8 @@ CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache")
 
 
 def _get(url):
+    if os.environ.get("SHOTS_OFFLINE"):
+        raise OSError("offline")
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()

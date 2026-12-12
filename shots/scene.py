@@ -1,0 +1,390 @@
+"""Composed shot 1: a book in field grass with blossom petals.
+
+Builds the scene from Poly Haven scans (CC0) and renders it with Cycles.
+Usage: python scene.py -- <shot> [scale]
+  shot   flat | standing | close
+  scale  render size as a percentage (default 100)
+Where the scans are missing (no network) crude stand-ins are used, so the
+composition can still be checked.
+"""
+import math
+import os
+import random
+import sys
+
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Euler, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import assets  # noqa: E402
+
+args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+SHOT = args[0] if args else "flat"
+SCALE = int(args[1]) if len(args) > 1 else 100
+OUT = os.path.join(HERE, "out")
+ART = os.path.join(HERE, "art")
+rng = random.Random(7)
+nrng = np.random.default_rng(7)
+
+# The sample paperback, in metres: 140 x 216 mm, 280 pages.
+BW, BH, BT = 0.1403, 0.216, 0.01838
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+col = scene.collection
+
+
+def log(*a):
+    print("SHOT", *a, flush=True)
+
+
+# ---------- book ----------
+
+def image_material(name, path, rough=0.55):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(path)
+    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = rough
+    return m
+
+
+def make_book():
+    """A box with the cover art on front, back and spine and paper on the rest.
+    Local axes: x across the cover (spine at -x), y up the cover, z out of the front."""
+    mats = [
+        image_material("front", os.path.join(ART, "front.png")),
+        image_material("back", os.path.join(ART, "back.png")),
+        image_material("spine", os.path.join(ART, "spine.png")),
+        image_material("paper", os.path.join(ART, "edge.png"), 0.9),
+    ]
+    w, h, t = BW / 2, BH / 2, BT / 2
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+
+    def quad(pts, mat):
+        f = bm.faces.new([bm.verts.new(p) for p in pts])
+        f.material_index = mat
+        for loop, c in zip(f.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+            loop[uv].uv = c
+
+    quad([(-w, -h, t), (w, -h, t), (w, h, t), (-w, h, t)], 0)  # front
+    quad([(w, -h, -t), (-w, -h, -t), (-w, h, -t), (w, h, -t)], 1)  # back
+    quad([(-w, -h, -t), (-w, -h, t), (-w, h, t), (-w, h, -t)], 2)  # spine
+    quad([(w, -h, t), (w, -h, -t), (w, h, -t), (w, h, t)], 3)  # fore edge
+    quad([(-w, h, t), (w, h, t), (w, h, -t), (-w, h, -t)], 3)  # head
+    quad([(-w, -h, -t), (w, -h, -t), (w, -h, t), (-w, -h, t)], 3)  # tail
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    mesh = bpy.data.meshes.new("book")
+    bm.to_mesh(mesh)
+    bm.free()
+    for m in mats:
+        mesh.materials.append(m)
+    ob = bpy.data.objects.new("book", mesh)
+    col.objects.link(ob)
+    bev = ob.modifiers.new("soft edge", "BEVEL")
+    bev.width = 0.0006
+    bev.segments = 2
+    return ob
+
+
+book = make_book()
+if SHOT == "standing":
+    # Upright in the grass, leaning back a little, turned a quarter to the camera.
+    book.rotation_euler = Euler((math.radians(90 - 9), 0, math.radians(24)), "XYZ")
+    book.location = (0, 0, BH / 2 * math.cos(math.radians(9)) + 0.004)
+else:
+    # Lying in the grass, resting on the turf with one corner slightly up.
+    book.rotation_euler = Euler((math.radians(5), math.radians(-3), math.radians(18)), "XYZ")
+    book.location = (0, 0, 0.026)
+bpy.context.view_layer.update()
+
+# The book's outline on the ground, for keeping grass out from under it.
+corners = [book.matrix_world @ Vector(c) for c in book.bound_box]
+low = sorted(corners, key=lambda v: v.z)[:4] if SHOT == "standing" else corners
+foot_c = sum((Vector((v.x, v.y, 0)) for v in low), Vector()) / len(low)
+yaw = book.rotation_euler.z
+ax = Vector((math.cos(yaw), math.sin(yaw), 0))
+ay = Vector((-math.sin(yaw), math.cos(yaw), 0))
+half = (BW / 2, BT / 2 + 0.004) if SHOT == "standing" else (BW / 2, BH / 2)
+
+
+def footprint_distance(p):
+    """Signed distance in metres from the book's outline (negative inside)."""
+    d = np.stack([np.abs((p - np.array(foot_c[:2])) @ np.array(a[:2])) - h for a, h in ((ax, half[0]), (ay, half[1]))], axis=1)
+    outside = np.linalg.norm(np.maximum(d, 0), axis=1)
+    inside = np.minimum(d.max(axis=1), 0)
+    return outside + inside
+
+
+# ---------- scanned plants ----------
+
+def load_parts(asset, keep=None, res="2k"):
+    """Import a scan and return its mesh parts, moved into a hidden collection."""
+    c = bpy.data.collections.new(asset)
+    try:
+        path = assets.model(asset, res)
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        new = [o for o in bpy.data.objects if o not in before]
+        for o in new:
+            for uc in list(o.users_collection):
+                uc.objects.unlink(o)
+            if o.type == "MESH" and (keep is None or any(k in o.name for k in keep)):
+                o.parent = None
+                o.location = (0, 0, 0)
+                c.objects.link(o)
+            else:
+                bpy.data.objects.remove(o)
+        log(asset, "loaded", len(c.objects), "parts")
+    except Exception as e:  # noqa: BLE001
+        log(asset, "MISSING, using stand-in:", str(e)[:80])
+    if not c.objects:
+        c.objects.link(stand_in(asset))
+    return c
+
+
+def stand_in(name):
+    """A crude tuft of blades, only so the layout can be checked offline."""
+    bm = bmesh.new()
+    r = random.Random(name)
+    tall = 0.09 if "bermuda" in name else 0.2
+    for _ in range(9):
+        a = r.uniform(0, 6.28)
+        lean = r.uniform(0.01, 0.04)
+        base = Vector((r.uniform(-0.01, 0.01), r.uniform(-0.01, 0.01), 0))
+        tip = base + Vector((math.cos(a) * lean, math.sin(a) * lean, tall * r.uniform(0.6, 1)))
+        side = Vector((-math.sin(a), math.cos(a), 0)) * 0.002
+        bm.faces.new([bm.verts.new(base - side), bm.verts.new(base + side), bm.verts.new(tip)])
+    mesh = bpy.data.meshes.new(name + "_standin")
+    bm.to_mesh(mesh)
+    bm.free()
+    m = bpy.data.materials.new(name + "_green")
+    m.diffuse_color = (0.12, 0.3, 0.05, 1)
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.12, 0.3, 0.05, 1)
+    mesh.materials.append(m)
+    return bpy.data.objects.new(name + "_standin", mesh)
+
+
+def scatter(name, points, source, scale=(0.8, 1.25), tilt=0.12):
+    """Put one random part of `source` on every point, turned and sized at random."""
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([tuple(p) for p in points], [], [])
+    ob = bpy.data.objects.new(name, mesh)
+    col.objects.link(ob)
+    tree = bpy.data.node_groups.new(name, "GeometryNodeTree")
+    tree.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    tree.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    n = tree.nodes
+    gin, gout = n.new("NodeGroupInput"), n.new("NodeGroupOutput")
+    inst = n.new("GeometryNodeInstanceOnPoints")
+    info = n.new("GeometryNodeCollectionInfo")
+    info.inputs["Collection"].default_value = source
+    info.inputs["Separate Children"].default_value = True
+    info.inputs["Reset Children"].default_value = True
+    inst.inputs["Pick Instance"].default_value = True
+    pick = n.new("FunctionNodeRandomValue")
+    pick.data_type = "INT"
+    pick.inputs[0].default_value = 0
+    pick.inputs[1].default_value = max(0, len(source.objects) - 1)
+    rot = n.new("FunctionNodeRandomValue")
+    rot.data_type = "FLOAT_VECTOR"
+    rot.inputs[0].default_value = (-tilt, -tilt, 0)
+    rot.inputs[1].default_value = (tilt, tilt, math.tau)
+    size = n.new("FunctionNodeRandomValue")
+    size.data_type = "FLOAT"
+    size.inputs[0].default_value = scale[0]
+    size.inputs[1].default_value = scale[1]
+    k = tree.links.new
+    k(gin.outputs[0], inst.inputs["Points"])
+    k(info.outputs[0], inst.inputs["Instance"])
+    k(pick.outputs[0], inst.inputs["Instance Index"])
+    k(rot.outputs[0], inst.inputs["Rotation"])
+    k(size.outputs[0], inst.inputs["Scale"])
+    k(inst.outputs[0], gout.inputs[0])
+    ob.modifiers.new("scatter", "NODES").node_group = tree
+    log(name, len(points), "placed")
+    return ob
+
+
+def field(n, x, y, keep):
+    """n random points in the rectangle x by y that pass `keep`."""
+    p = np.column_stack([nrng.uniform(*x, n), nrng.uniform(*y, n)])
+    p = p[keep(p)]
+    return np.column_stack([p, np.zeros(len(p))])
+
+
+lawn = load_parts("grass_bermuda_01")
+clumps = load_parts("grass_medium_01", keep=["mid", "small", "tall", "tiny"])
+weeds = load_parts("dandelion_01", keep=["_c_", "_d_", "_e_"])
+blooms = load_parts("celandine_01")
+
+# Short lawn everywhere, thick near the book and thinner into the distance
+# where it is out of focus anyway. None under the book.
+edge = 0.012
+near = field(42000, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > edge)
+far = field(60000, (-4.5, 4.5), (1.6, 9.0), lambda p: np.ones(len(p), bool))
+front = field(9000, (-1.6, 1.6), (-2.6, -1.3), lambda p: np.ones(len(p), bool))
+scatter("lawn", np.vstack([near, far, front]), lawn, (0.75, 1.3))
+# Longer tufts and wild flowers stand a little away from the book so it stays readable.
+scatter("clumps", field(700, (-3, 3), (-1.2, 6), lambda p: footprint_distance(p) > 0.16), clumps, (0.7, 1.15), 0.06)
+scatter("weeds", field(70, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.14), weeds, (0.7, 1.1), 0.05)
+scatter("blooms", field(60, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.2), blooms, (0.6, 1.0), 0.05)
+
+# ---------- soil under the grass ----------
+bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 4, 0))
+soil = bpy.context.object
+sm = bpy.data.materials.new("soil")
+sm.use_nodes = True
+sb = sm.node_tree.nodes["Principled BSDF"]
+noise = sm.node_tree.nodes.new("ShaderNodeTexNoise")
+noise.inputs["Scale"].default_value = 60
+ramp = sm.node_tree.nodes.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].color = (0.035, 0.05, 0.012, 1)
+ramp.color_ramp.elements[1].color = (0.09, 0.13, 0.03, 1)
+sm.node_tree.links.new(noise.outputs[0], ramp.inputs[0])
+sm.node_tree.links.new(ramp.outputs[0], sb.inputs["Base Color"])
+sb.inputs["Roughness"].default_value = 1
+soil.data.materials.append(sm)
+
+# ---------- blossom petals ----------
+
+def petal_mesh():
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=6, y_segments=8, size=0.5)
+    for v in bm.verts:
+        x, y = v.co.x * 2, v.co.y * 2  # -1..1
+        width = math.sqrt(max(0.0, 1 - y * y)) * (0.75 + 0.2 * y)
+        v.co.x = x * width * 0.0075
+        v.co.y = y * 0.011
+        v.co.z = (x * x) * 0.0022 + (y * y) * 0.0012  # a shallow cup
+    mesh = bpy.data.meshes.new("petal")
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    m = bpy.data.materials.new("petal")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    info = m.node_tree.nodes.new("ShaderNodeObjectInfo")
+    ramp = m.node_tree.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.86, 0.36, 0.5, 1)
+    ramp.color_ramp.elements[1].color = (0.98, 0.72, 0.78, 1)
+    m.node_tree.links.new(info.outputs["Random"], ramp.inputs[0])
+    m.node_tree.links.new(ramp.outputs[0], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.6
+    for key in ("Transmission Weight", "Subsurface Weight"):
+        if key in b.inputs:
+            b.inputs[key].default_value = 0.25
+    mesh.materials.append(m)
+    return mesh
+
+
+PETAL = petal_mesh()
+
+
+def petal(loc, rot):
+    o = bpy.data.objects.new("petal", PETAL)
+    o.location = loc
+    o.rotation_euler = rot
+    s = rng.uniform(0.8, 1.25)
+    o.scale = (s, s, s)
+    col.objects.link(o)
+
+
+# Caught on the grass tips.
+for _ in range(520):
+    r = abs(rng.gauss(0, 0.55))
+    a = rng.uniform(0, math.tau)
+    p = np.array([[foot_c.x + math.cos(a) * r, foot_c.y + math.sin(a) * r * 1.3]])
+    if footprint_distance(p)[0] < 0.015:
+        continue
+    petal((p[0][0], p[0][1], rng.uniform(0.02, 0.075)), (rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9), rng.uniform(0, math.tau)))
+# Resting on the book.
+if SHOT != "standing":
+    for u, v in [(-0.28, 0.36), (0.33, -0.4), (0.36, 0.12), (-0.38, -0.2), (0.1, 0.44)]:
+        local = Vector((u * BW, v * BH, BT / 2 + 0.0012))
+        w = book.matrix_world @ local
+        petal(w, (book.rotation_euler.x + rng.uniform(-0.1, 0.1), book.rotation_euler.y + rng.uniform(-0.1, 0.1), rng.uniform(0, math.tau)))
+# In the air, drifting down between the lens and the book and beyond it.
+for _ in range(46 if SHOT == "standing" else 14):
+    petal((rng.uniform(-0.5, 0.5), rng.uniform(-0.9, 0.9), rng.uniform(0.1, 0.55)), (rng.uniform(0, 6.3), rng.uniform(0, 6.3), rng.uniform(0, 6.3)))
+
+# ---------- light ----------
+world = bpy.data.worlds.new("world")
+scene.world = world
+world.use_nodes = True
+wn = world.node_tree
+bg = wn.nodes["Background"]
+try:
+    env = wn.nodes.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(assets.hdri("rooitou_park", "4k"))
+    mapping = wn.nodes.new("ShaderNodeMapping")
+    coord = wn.nodes.new("ShaderNodeTexCoord")
+    mapping.inputs["Rotation"].default_value = (0, 0, math.radians(200))
+    wn.links.new(coord.outputs["Generated"], mapping.inputs[0])
+    wn.links.new(mapping.outputs[0], env.inputs[0])
+    wn.links.new(env.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = 0.9
+    log("hdri loaded")
+except Exception as e:  # noqa: BLE001
+    log("hdri MISSING, plain sky:", str(e)[:80])
+    bg.inputs[0].default_value = (0.55, 0.7, 1, 1)
+    bg.inputs[1].default_value = 1.0
+
+# A low warm sun from behind and to the side, the light people wait for.
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+sun.data.energy = 3.2
+sun.data.color = (1, 0.86, 0.68)
+sun.data.angle = math.radians(2.5)
+sun.rotation_euler = (math.radians(62), 0, math.radians(-128))
+col.objects.link(sun)
+
+# ---------- camera ----------
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+col.objects.link(cam)
+scene.camera = cam
+centre = book.matrix_world.translation.copy()
+VIEWS = {
+    # where the camera sits, what it looks at, lens (mm), aperture
+    "flat": (Vector((0.07, -0.34, 0.52)), centre + Vector((0, 0.015, 0)), 50, 4.0),
+    "close": (Vector((-0.3, -0.5, 0.2)), centre + Vector((0, 0.02, 0)), 70, 2.8),
+    "standing": (Vector((0.16, -0.95, 0.2)), centre + Vector((0, 0, 0.012)), 85, 2.4),
+}
+pos, look, lens, fstop = VIEWS[SHOT]
+cam.location = pos
+cam.rotation_euler = (look - pos).to_track_quat("-Z", "Y").to_euler()
+cam.data.lens = lens
+cam.data.sensor_width = 36
+cam.data.dof.use_dof = True
+cam.data.dof.focus_distance = (look - pos).length
+cam.data.dof.aperture_fstop = fstop
+
+# ---------- render ----------
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 220 if SCALE >= 100 else (96 if SCALE >= 50 else 48)
+scene.cycles.use_adaptive_sampling = True
+scene.cycles.adaptive_threshold = 0.02
+scene.cycles.use_denoising = True
+scene.cycles.transparent_max_bounces = 24
+scene.render.resolution_x = 1440
+scene.render.resolution_y = 1800
+scene.render.resolution_percentage = SCALE
+try:
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+except Exception as e:  # noqa: BLE001
+    log("look not set:", e)
+scene.render.image_settings.file_format = "JPEG"
+scene.render.image_settings.quality = 92
+os.makedirs(OUT, exist_ok=True)
+scene.render.filepath = os.path.join(OUT, f"grass-{SHOT}.jpg")
+bpy.ops.render.render(write_still=True)
+log("rendered", scene.render.filepath)
