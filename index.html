@@ -17,12 +17,16 @@
         <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9M15 4.5v5M8 14.5v5" /></symbol>
         <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14" /></symbol>
         <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+        <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3v12H4zm8 9.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></symbol>
+        <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zm0 0v18m8-13.5-8 4.5-8-4.5" /></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
 
     <main class="stage" id="stage">
-      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas></div></div>
+      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div></div></div>
 
       <header class="top">
         <a class="mark" href="./" aria-label="Bookstage">
@@ -31,6 +35,12 @@
         </a>
         <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
       </header>
+
+      <!-- In a photo: still, or the petals falling. -->
+      <div class="views motion" id="motion" role="group" data-t-label="motion" hidden>
+        <button data-motion="still"><svg class="ic"><use href="#i-pause" /></svg><span data-t="motionStill"></span></button>
+        <button data-motion="falling"><svg class="ic"><use href="#i-play" /></svg><span data-t="motionFalling"></span></button>
+      </div>
 
       <div class="views" id="views" role="group" data-t-label="view">
         <button data-view="front" data-t="viewFront"></button>
@@ -47,8 +57,13 @@
         <p class="quiet"><span data-t="privacy"></span> <button class="link" id="trySample" data-t="trySample"></button></p>
       </section>
 
-      <!-- The tool: places on top, four steps underneath, left to right. -->
+      <!-- The tool. Two kinds of picture, then the scenes of that kind, then
+           the steps left to right. -->
       <div class="dock" id="dock">
+        <div class="space" id="space" role="group" data-group="space" data-t-label="spaceLabel" hidden>
+          <button data-value="photo"><svg class="ic"><use href="#i-photo" /></svg><span data-t="spacePhoto"></span><small data-t="spacePhotoHint"></small></button>
+          <button data-value="3d"><svg class="ic"><use href="#i-cube" /></svg><span data-t="space3d"></span><small data-t="space3dHint"></small></button>
+        </div>
         <nav class="rail" id="rail" data-group="scene" data-t-label="tabScene"></nav>
         <div class="steps" role="toolbar" data-t-label="steps">
           <button data-open="cover" aria-expanded="false"><canvas id="coverThumb" width="56" height="80" aria-hidden="true"></canvas><span data-t="tabCover"></span></button>
@@ -111,7 +126,6 @@
         </div>
 
         <div class="pane" data-pane="scene" hidden>
-          <p class="help" id="shotNote" data-t="shotNote" hidden></p>
           <div id="poseBlock">
             <h3 data-t="pose"></h3>
             <div class="seg" data-group="pose">
@@ -131,6 +145,7 @@
         </div>
 
         <div class="pane" data-pane="export" hidden>
+          <p class="help" id="shotSize" hidden></p>
           <div id="frameBlock">
           <h3 data-t="frame"></h3>
           <div class="chips" data-group="frame">
@@ -147,6 +162,7 @@
             <button data-value="png" data-t="png"></button>
             <button data-value="jpg" data-t="jpg"></button>
             <button data-value="png-clear" data-t="pngClear"></button>
+            <button data-value="video" data-t="video"></button>
           </div>
           <button class="cta wide" id="download"><svg class="ic"><use href="#i-download" /></svg><span data-t="download"></span></button>
         </div>

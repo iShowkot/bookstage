@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/google-sans-flex": "^5.3.5",
     "@pmndrs/assets": "^1.7.0",
+    "mp4-muxer": "^5.2.2",
     "three": "^0.187.0"
   },
   "devDependencies": {

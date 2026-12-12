@@ -224,6 +224,39 @@ steps, on a lakeside seat.
 - **First scene: a book in field grass with blossom petals**, three views
   (standing, close, from above). Chosen because it is the hardest case.
 
+## Photo and 3D, as two kinds of picture
+
+Agreed 12 Dec 2026, after the first photo shots went live and the interface
+became hard to follow: one strip held photo shots, places and studio sets,
+and the same buttons did different things in each (Adjust opened an empty
+sheet in a photo; the view buttons and frame sizes vanished).
+
+- **The first choice in the dock is Photo or 3D.** Photo: finished scenes,
+  fixed camera, best quality. 3D: places and studio sets you can turn and
+  recolour. Each shows only its own scenes and only the buttons that work:
+  Photo has Cover, Book, Download; 3D adds Adjust and the view buttons.
+- **The switch is hidden where no photos are on the server**, and the tool is
+  3D only.
+- **The first screen opens on a photo** where there is one: the picture beside
+  the headline on wide screens, above it on phones. Otherwise the 3D café.
+
+## Falling petals and video
+
+- **Petals in the air are drawn live, not baked.** The rendered layers keep
+  only petals at rest. The browser draws the rest with the shot's own camera,
+  sky, sun, film response and lens blur, hidden where they pass behind the
+  book, some coming to rest on a book lying flat. Frozen they are part of a
+  still; running they are the video. Chosen over rendering every frame
+  offline: one full-size frame with its layers took 46 minutes.
+- **Still or Petals falling** sits on the picture, where the view buttons sit
+  in 3D. Falling is the default unless the visitor's device asks for reduced
+  motion.
+- **Video: 6 seconds, 1080 x 1350 (Instagram portrait), 30 fps, H.264 MP4**,
+  made on the writer's device with WebCodecs. Where that is missing it plays
+  in real time into MediaRecorder (MP4 on Safari, WebM elsewhere). No sound yet.
+- **Large blurs are computed at half or quarter size.** Same picture, about
+  three times faster.
+
 ## Bookshelf neighbours
 
 - **Well-known books, by language**: English, Bengali and Hindi sets of
