@@ -10,9 +10,10 @@ const C = [
   ['gitanjali-bn', 'গীতাঞ্জলি - রবীন্দ্রনাথ ঠাকুর.djvu', 1], ['gitanjali-bn23', 'গীতাঞ্জলি - রবীন্দ্রনাথ ঠাকুর (১৯২৩).pdf', 1], ['pather', 'পথের পাঁচালী.djvu', 1], ['pather2', 'পথের পাঁচালী.djvu', 3],
   ['anandamath', 'আনন্দমঠ (দ্বিতীয় সংস্করণ, ১৮৮৩).djvu', 1], ['devdas', 'Devdas booklet cover - Bengali version of Devdas (1935).jpg'],
   ['gaban', 'गबन.pdf', 1], ['gaban3', 'गबन.pdf', 3], ['sevasadan', 'सेवासदन.djvu', 1], ['kamayani', 'कामायनी.djvu', 1], ['chandrakanta', 'चंद्रकांता संतति भाग 1.djvu', 1], ['chandra2', 'Chandrakanta Upanyas Vol 2 - Devaki Nandan Khatri.djvu', 1],
-  ['kokoro', 'Natsume Sôseki Umschlag "Kokoro".jpg'], ['takekurabe', 'WUL-bunko14 a0095 たけくらべ.pdf', 1], ['kusamakura', 'SSID-11384625 草枕.pdf', 1], ['kusamakura2', 'NDL917015 草枕 part1.pdf', 1],
+  ['kokoro', 'Natsume Sôseki Umschlag "Kokoro".jpg'], ['rashomon', 'Rashomon (cover).jpg'], ['cat-ando', 'I AM A CAT by K. Ando.jpg'], ['cat1906', 'I am a Cat (1906).djvu', 1], ['takekurabe', 'WUL-bunko14 a0095 たけくらべ.pdf', 1], ['kusamakura', 'SSID-11384625 草枕.pdf', 1], ['kusamakura2', 'NDL917015 草枕 part1.pdf', 1],
 ];
-const SEARCH = ['吾輩は猫である', 'Wagahai wa neko de aru', '坊っちやん', 'Botchan Soseki 1907', '羅生門 芥川 1917', 'Rashomon Akutagawa 1917 book', '道草 漱石', '三四郎 初版', 'Ichiyo Higuchi book cover', '金色夜叉'];
+const SEARCH = [];
+const _OLD = ['吾輩は猫である', 'Wagahai wa neko de aru', '坊っちやん', 'Botchan Soseki 1907', '羅生門 芥川 1917', 'Rashomon Akutagawa 1917 book', '道草 漱石', '三四郎 初版', 'Ichiyo Higuchi book cover', '金色夜叉'];
 mkdirSync('previews', { recursive: true });
 const api = async (p) => (await fetch(`${API}?${new URLSearchParams({ format: 'json', ...p })}`, { headers: UA })).json();
 for (const [id, file, page] of C) {
