@@ -15,12 +15,16 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const base = `${import.meta.env.BASE_URL}shots/`;
 const D2R = Math.PI / 180;
 
+// `petals`: how many blossom petals drift through the frame. `dof` is the
+// lens the photograph was taken with, for shots rendered before it was
+// written into their .json.
 export const SHOTS = [
-  { id: 'grass-standing', label: 'shotGrassStanding', tone: '#55683a' },
-  { id: 'grass-close', label: 'shotGrassClose', tone: '#4c6a3a' },
-  { id: 'grass-flat', label: 'shotGrassFlat', tone: '#3f5a33' },
+  { id: 'grass-standing', label: 'shotGrassStanding', tone: '#55683a', petals: 26, dof: { fstop: 2.4, lens: 85 } },
+  { id: 'grass-close', label: 'shotGrassClose', tone: '#4c6a3a', petals: 14, dof: { fstop: 5.6, lens: 70 } },
+  { id: 'grass-flat', label: 'shotGrassFlat', tone: '#3f5a33', petals: 12, dof: { fstop: 4, lens: 50 } },
 ];
 
+export { fromBlender };
 export const shotFile = (id, suffix) => `${base}${id}${suffix}`;
 
 // Which shots have their pictures on this server.
@@ -128,18 +132,16 @@ const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), finish);
 const quadScene = new THREE.Scene().add(quad);
 const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-// Draw `book` (a group built by buildBook, with userData.dims) into the shot.
-// Returns a 2D canvas holding the finished picture.
-export function composeShot(shot, book, renderer, { debug } = {}) {
-  const { meta, plate, front } = shot;
+// The writer's book, the light and the camera of a shot, ready to render.
+// Other trim sizes keep the sample's resting point: bottom edge and front face
+// when standing, centre and underside when lying. Anything larger than the
+// stand-in is scaled to fit.
+export function shotRig(shot, book) {
+  const { meta, plate } = shot;
   const W = plate.naturalWidth;
   const H = plate.naturalHeight;
-
-  // The book, standing exactly where the sample stood. Other trim sizes keep
-  // the same resting point: bottom edge and front face when standing, centre
-  // and underside when lying. Anything larger than the stand-in is scaled to fit.
   const d = book.userData.dims;
-  const [sw, sh, st] = meta.book.size;
+  const [, sh, st] = meta.book.size;
   const [mw, mh] = meta.slab.size;
   const fit = Math.min(1, mw / d.W, mh / d.H);
   const copy = book.clone();
@@ -150,12 +152,7 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
     .copy(fromBlender(meta.book.matrix))
     .multiply(new THREE.Matrix4().makeTranslation(offset))
     .multiply(new THREE.Matrix4().makeScale(fit, fit, fit));
-  const sheen = [];
-  copy.traverse((o) => {
-    for (const m of [].concat(o.material || [])) {
-      if (m.isMeshPhysicalMaterial) sheen.push([m, m.specularIntensity]), (m.specularIntensity = 1);
-    }
-  });
+  copy.updateMatrixWorld(true);
 
   const scene = new THREE.Scene();
   scene.environment = shot.sky;
@@ -165,7 +162,7 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
   const [dx, dy, dz] = meta.sun.direction;
   const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(...meta.sun.colour, THREE.LinearSRGBColorSpace), meta.sun.energy);
   sun.position.set(dx, dz, -dy).multiplyScalar(10);
-  scene.add(copy, sun, sun.target);
+  scene.add(sun, sun.target);
   // The sun that was cut out of the sky copy, as a lamp of its own.
   if (meta.sky.sun?.direction) {
     const e = meta.sky.sun.irradiance;
@@ -180,6 +177,27 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
   camera.matrixAutoUpdate = false;
   camera.matrix.copy(fromBlender(meta.camera.matrix));
   camera.updateMatrixWorld(true);
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+
+  const entry = SHOTS.find((x) => x.id === shot.id) || {};
+  const lens = meta.dof?.lens ?? entry.dof?.lens ?? 18 / Math.tan((meta.camera.fovY * D2R) / 2);
+  const focus = meta.dof?.focus ?? camera.position.clone().setFromMatrixPosition(camera.matrixWorld).distanceTo(new THREE.Vector3().setFromMatrixPosition(copy.matrix));
+  const dof = { lens, fstop: meta.dof?.fstop ?? entry.dof?.fstop ?? 4, focus, sensor: meta.dof?.sensor ?? 36 };
+  return { scene, camera, copy, W, H, standing, dof, grassTop: meta.grass?.top ?? 0.09, petals: entry.petals ?? 0 };
+}
+
+// Draw `book` (a group built by buildBook, with userData.dims) into the shot.
+// Returns a 2D canvas holding the finished picture.
+export function composeShot(shot, book, renderer, { debug } = {}) {
+  const { meta, plate, front } = shot;
+  const { scene, camera, copy, W, H } = shotRig(shot, book);
+  scene.add(copy);
+  const sheen = [];
+  copy.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      if (m.isMeshPhysicalMaterial) sheen.push([m, m.specularIntensity]), (m.specularIntensity = 1);
+    }
+  });
 
   // Keep what the stage was doing, borrow its renderer, put everything back.
   const keep = {

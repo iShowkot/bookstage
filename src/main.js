@@ -12,6 +12,8 @@ import { setLanguage, t } from './i18n.js';
 import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
 import { placeFile, placesManifest } from './places.js';
 import { SHOTS, loadShot, composeShot, shotsManifest, shotFile } from './shots.js';
+import { PetalLayer } from './petals.js';
+import { recordVideo } from './video.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -38,7 +40,11 @@ const FRAMES = {
   wide: { aspect: 16 / 9, sizes: [1920, 2560, 3840] },
 };
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const state = {
+  space: '3d', // 'photo': finished scenes; '3d': places and sets to turn
+  motion: calm ? 'still' : 'falling',
   format: 'paperback',
   trim: 2,
   widthMm: 140,
@@ -281,6 +287,14 @@ function initControls() {
   $('#shadow').addEventListener('change', (e) => stage.setShadow(e.target.checked));
   syncScene();
 
+  // Photo or 3D
+  paintSpace = group('space', () => state.space, (v) => {
+    if (v === state.space) return;
+    changeScene(v === 'photo' ? lastShot || shotsHere[0] : last3d || PLACE_ORDER[0]).then(paintScene);
+  });
+  $$('#motion button').forEach((b) => b.addEventListener('click', () => setMotion(b.dataset.motion)));
+  document.addEventListener('visibilitychange', () => setMotion(state.motion));
+
   // Views
   $$('.views button').forEach((b) =>
     b.addEventListener('click', () => {
@@ -291,18 +305,27 @@ function initControls() {
 
   // Export
   group('frame', () => state.frame, (v) => ((state.frame = v), fillSizes(), layout(), stage.frame()));
-  group('type', () => state.type, (v) => (state.type = v));
+  paintType = group('type', () => state.type, (v) => ((state.type = v), describeSize()));
   $('#res').addEventListener('change', (e) => (state.size = Number(e.target.value)));
   $('#download').addEventListener('click', download);
   fillSizes();
 }
 
-// Show only the controls the current scene can honour.
 // ---------- composed shots ----------
 // A shot is a finished photograph with the writer's book drawn into it. The
-// camera is fixed, so the stage's own canvas steps aside for a flat picture.
+// camera is fixed, so the stage's own canvas steps aside for a flat picture,
+// with a second, transparent canvas on top for the petals in the air.
 let shotNow = null; // the loaded shot on screen
 let shotWanted = null; // its id, from the moment it is asked for
+let shotBase = null; // the shot with the book in it, full size, no petals
+let shotsHere = []; // shots whose pictures are on this server
+let lastShot = null;
+let last3d = null;
+let petals = null;
+let petalPx = [2, 2]; // the petal canvas's size on screen, in device pixels
+let paintSpace = () => {};
+
+const hasPetals = () => Boolean(shotNow && SHOTS.find((x) => x.id === shotNow.id)?.petals);
 
 async function enterShot(id) {
   shotWanted = id;
@@ -316,40 +339,94 @@ async function enterShot(id) {
   }
   if (shotWanted !== id) return; // moved on while it loaded
   shotNow = shot;
+  lastShot = id;
   stage.controls.autoRotate = false;
   document.body.dataset.shot = id;
-  $('#views').hidden = true;
-  $('#shotNote').hidden = false;
-  for (const el of $$('.pane[data-pane="scene"] > :not(#shotNote)')) el.dataset.wasHidden ??= String(el.hidden), (el.hidden = true);
-  $('#frameBlock').hidden = true;
-  $('[data-group="type"] [data-value="png-clear"]').hidden = true;
-  if (state.type === 'png-clear') state.type = 'png';
+  setSpace('photo');
   layout();
   paintShot();
 }
 
 function leaveShot() {
   if (!shotNow && !shotWanted) return;
-  shotNow = shotWanted = null;
+  shotNow = shotWanted = shotBase = null;
   delete document.body.dataset.shot;
-  $('#shotNote').hidden = true;
-  for (const el of $$('.pane[data-pane="scene"] > :not(#shotNote)')) {
-    if (el.dataset.wasHidden) el.hidden = el.dataset.wasHidden === 'true';
-    delete el.dataset.wasHidden;
-  }
-  $('#frameBlock').hidden = false;
-  $('[data-group="type"] [data-value="png-clear"]').hidden = false;
+  setMotion(state.motion);
   layout();
+}
+
+// Everything that changes with the kind of picture: which scenes, which
+// buttons, which file types.
+function setSpace(space) {
+  state.space = space;
+  document.body.dataset.space = space;
+  paintSpace();
+  const photo = space === 'photo';
+  $('#views').hidden = photo || !SCENES[stage.sceneId]?.views;
+  $('#motion').hidden = !photo || !hasPetals();
+  $('#frameBlock').hidden = photo;
+  $('#shotSize').hidden = !photo;
+  $('[data-group="type"] [data-value="png-clear"]').hidden = photo;
+  $('[data-group="type"] [data-value="video"]').hidden = !photo || !hasPetals();
+  if ((photo && state.type === 'png-clear') || (!photo && state.type === 'video') || (state.type === 'video' && !hasPetals())) state.type = 'png';
+  paintType();
+  describeSize();
+  if (photo && $('[data-open="scene"]').getAttribute('aria-expanded') === 'true') openSheet(null);
+}
+
+function describeSize() {
+  const el = $('#shotSize');
+  $('#download span').textContent = t(state.type === 'video' ? 'downloadVideo' : 'download');
+  if (!shotNow) return;
+  el.textContent =
+    state.type === 'video'
+      ? t('videoSize', { s: VIDEO.seconds, w: VIDEO.width, h: VIDEO.height })
+      : t('shotSize', { w: shotNow.plate.naturalWidth, h: shotNow.plate.naturalHeight });
 }
 
 function paintShot() {
   if (!shotNow || !stage.master) return;
-  const picture = composeShot(shotNow, stage.master, stage.renderer);
+  shotBase = composeShot(shotNow, stage.master, stage.renderer);
   const view = $('#shotCanvas');
-  view.width = picture.width;
-  view.height = picture.height;
-  view.getContext('2d').drawImage(picture, 0, 0);
+  view.width = shotBase.width;
+  view.height = shotBase.height;
+  view.getContext('2d').drawImage(shotBase, 0, 0);
   stage.render();
+  if (hasPetals()) {
+    if (!petals) {
+      petals = new PetalLayer();
+      $('#petalSlot').append(petals.canvas);
+    }
+    petals.setShot(shotNow, stage.master);
+    petals.render(...petalPx);
+  }
+  $('#motion').hidden = state.space !== 'photo' || !hasPetals();
+  setMotion(state.motion);
+}
+
+// Petals still, or falling. They only move while the picture is on screen.
+let raf = 0;
+let lastTick = 0;
+function setMotion(motion) {
+  state.motion = motion;
+  $$('#motion button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === motion)));
+  const run = motion === 'falling' && hasPetals() && !STILL && !document.hidden && !recording;
+  if (run && !raf) {
+    lastTick = 0;
+    raf = requestAnimationFrame(tick);
+  } else if (!run && raf) {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  }
+}
+function tick(now) {
+  raf = 0;
+  if (!hasPetals() || state.motion !== 'falling' || document.hidden || recording) return;
+  const dt = lastTick ? Math.min(0.05, (now - lastTick) / 1000) : 0;
+  lastTick = now;
+  petals.step(dt);
+  petals.render(...petalPx);
+  raf = requestAnimationFrame(tick);
 }
 
 // Switch scene. A place may take a while to arrive on a slow connection; its
@@ -359,6 +436,8 @@ function changeScene(id) {
   chip?.setAttribute('aria-busy', 'true');
   if (SHOTS.some((x) => x.id === id)) return enterShot(id).finally(() => chip?.removeAttribute('aria-busy'));
   leaveShot();
+  last3d = id;
+  setSpace('3d');
   return stage.setScene(id).then(() => {
     chip?.removeAttribute('aria-busy');
     if (stage.sceneId === id) syncScene();
@@ -367,7 +446,7 @@ function changeScene(id) {
 
 function syncScene() {
   const def = SCENES[stage.sceneId];
-  $('#views').hidden = !def.views;
+  $('#views').hidden = !def.views || state.space === 'photo';
   $('#poseBlock').hidden = !def.poses;
   $('#light').value = stage.lightAngle;
   $('#lightField').hidden = Boolean(def.place);
@@ -454,10 +533,22 @@ async function download() {
     const [width, height] = exportSize();
     const jpg = state.type === 'jpg';
     let out;
-    if (shotNow) {
-      // A shot is saved exactly as it was photographed, at its own size.
-      const picture = composeShot(shotNow, stage.master, stage.renderer);
-      stage.render();
+    if (shotNow && state.type === 'video') {
+      out = await makeVideo((p) => (label.textContent = t('recording', { p: Math.round(p * 100) })));
+      if (!out) return;
+    } else if (shotNow) {
+      // A shot is saved exactly as it was photographed, at its own size,
+      // with the petals where they are at this moment.
+      const picture = document.createElement('canvas');
+      picture.width = shotBase.width;
+      picture.height = shotBase.height;
+      const ctx = picture.getContext('2d');
+      ctx.drawImage(shotBase, 0, 0);
+      if (hasPetals()) {
+        petals.render(picture.width, picture.height);
+        ctx.drawImage(petals.canvas, 0, 0);
+        petals.render(...petalPx);
+      }
       const blob = await new Promise((res) => picture.toBlob(res, jpg ? 'image/jpeg' : 'image/png', 0.94));
       out = { blob, width: picture.width, height: picture.height };
     } else {
@@ -471,20 +562,58 @@ async function download() {
     const slug = (state.title || 'book').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'book';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(out.blob);
-    a.download = `bookstage-${slug}-${out.width}x${out.height}.${jpg ? 'jpg' : 'png'}`;
+    a.download = `bookstage-${slug}-${out.width}x${out.height}.${out.ext || (jpg ? 'jpg' : 'png')}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     const lostClear = state.type === 'png-clear' && !SCENES[stage.sceneId].transparent;
-    toast(lostClear ? t('noClear') : t('saved', { w: out.width, h: out.height }));
+    toast(out.ext ? t('videoSaved') : lostClear ? t('noClear') : t('saved', { w: out.width, h: out.height }));
   } finally {
     btn.disabled = false;
-    label.textContent = t('download');
+    describeSize();
+  }
+}
+
+// A short clip of the petals falling over the shot, Instagram's portrait size.
+const VIDEO = { width: 1080, height: 1350, fps: 30, seconds: 6 };
+let recording = false;
+async function makeVideo(onProgress) {
+  const canvas = document.createElement('canvas');
+  canvas.width = VIDEO.width;
+  canvas.height = VIDEO.height;
+  const ctx = canvas.getContext('2d');
+  recording = true;
+  setMotion(state.motion);
+  petals.reset();
+  let previous = 0;
+  try {
+    const out = await recordVideo({
+      canvas,
+      fps: VIDEO.fps,
+      seconds: VIDEO.seconds,
+      onProgress,
+      draw: (i, seconds) => {
+        petals.step(Math.max(0, seconds - previous));
+        previous = seconds;
+        petals.render(VIDEO.width, VIDEO.height);
+        ctx.drawImage(shotBase, 0, 0, VIDEO.width, VIDEO.height);
+        ctx.drawImage(petals.canvas, 0, 0, VIDEO.width, VIDEO.height);
+      },
+    });
+    return { ...out, width: VIDEO.width, height: VIDEO.height };
+  } catch {
+    toast(t('noVideo'));
+    return null;
+  } finally {
+    recording = false;
+    petals.render(...petalPx);
+    setMotion(state.motion);
   }
 }
 
 // ---------- first screen, dock, sheet ----------
 
 let paintScene = () => {};
+let paintType = () => {};
 
 // Places first, then the built studio sets. Each chip wears a thumbnail of
 // the place once its files are known to be on this server.
@@ -493,12 +622,14 @@ function buildRail() {
   const add = (label, ids) => {
     const g = document.createElement('span');
     g.className = 'group';
+    g.dataset.kind = '3d';
     g.textContent = t(label);
     rail.append(g);
     for (const id of ids) {
       const def = SCENES[id];
       const b = document.createElement('button');
       b.dataset.value = id;
+      b.dataset.kind = '3d';
       const th = document.createElement('span');
       th.className = 'th';
       th.style.backgroundColor = def.tone || SET_TONES[id];
@@ -508,12 +639,14 @@ function buildRail() {
   };
   const shotGroup = document.createElement('span');
   shotGroup.className = 'group';
+  shotGroup.dataset.kind = 'photo';
   shotGroup.textContent = t('groupShots');
   shotGroup.hidden = true;
   rail.append(shotGroup);
   for (const shot of SHOTS) {
     const b = document.createElement('button');
     b.dataset.value = shot.id;
+    b.dataset.kind = 'photo';
     b.hidden = true;
     const th = document.createElement('span');
     th.className = 'th';
@@ -523,6 +656,8 @@ function buildRail() {
   }
   // Shots appear only where their pictures are on this server.
   shotsManifest().then(({ shots }) => {
+    shotsHere = SHOTS.map((x) => x.id).filter((id) => shots.includes(id));
+    $('#space').hidden = !shotsHere.length;
     for (const id of shots) {
       const b = $(`.rail [data-value="${id}"]`);
       if (!b) continue;
@@ -583,10 +718,16 @@ function layout() {
   frame.style.width = `${Math.floor(w)}px`;
   frame.style.height = `${Math.floor(h)}px`;
   stage.resize(Math.floor(w), Math.floor(h));
+  // The petals are drawn at screen resolution, not the photograph's, and
+  // never larger than needed, so they move smoothly on modest phones.
+  const k = Math.min(devicePixelRatio || 1, 2, 1100 / Math.max(w, h));
+  petalPx = [Math.round(w * k), Math.round(h * k)];
+  if (petals && hasPetals()) petals.render(...petalPx);
   // On the first screen the words sit over the lower part of the picture, so
   // the book is lifted clear of them.
-  if (document.body.dataset.mode === 'hero') stage.camera.setViewOffset(w, h, 0, h * (w < 520 ? 0.16 : 0.15), w, h);
+  if (document.body.dataset.mode === 'hero' && !shotNow) stage.camera.setViewOffset(w, h, 0, h * (w < 520 ? 0.16 : 0.15), w, h);
   else stage.camera.clearViewOffset();
+  if (document.body.dataset.mode === 'hero' && shotNow) frame.style.borderRadius = '';
   if (state.frame === 'free') fillSizes();
   if (STILL) stage.render();
 }
@@ -641,7 +782,6 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--sheet-h',
 layout();
 stage.frame();
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 stage.controls.autoRotate = !STILL && !calm;
 $('#canvas').addEventListener('pointerdown', () => (stage.controls.autoRotate = false), { once: true });
 if (STILL) stage.render();
@@ -651,13 +791,18 @@ else stage.start();
 // make. It is skipped for visitors who have asked their browser to save data,
 // and never delays the first paint.
 const START = PLACE_ORDER[0];
+document.body.dataset.space = state.space;
 if (!navigator.connection?.saveData && !params.has('studio')) {
-  const go = () => {
+  const go = async () => {
     if ((stage.wanted ?? stage.sceneId) !== 'studio') return;
-    changeScene(START).then(paintScene);
+    // A finished photograph where there is one; otherwise the first place.
+    const { shots } = await shotsManifest();
+    const first = SHOTS.map((x) => x.id).find((id) => shots.includes(id));
+    if ((stage.wanted ?? stage.sceneId) !== 'studio') return;
+    changeScene(first || START).then(paintScene);
   };
   if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
   else setTimeout(go, 300);
 }
 
-window.bookstage = { stage, state, takeFile, rebuild, enterTool, openSheet, loadShot, composeShot };
+window.bookstage = { VIDEO, stage, state, takeFile, rebuild, enterTool, openSheet, loadShot, composeShot, changeScene, setMotion, get petals() { return petals; } };

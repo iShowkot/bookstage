@@ -4,22 +4,17 @@ A running hand-off note for whoever (or whichever session) picks this up.
 
 ## Photo shots: where it stands
 
-Live in the interface, but hidden until finished renders exist.
+Live: three grass views, Photo / 3D split, falling petals, video download.
 
-1. Full-size renders of the grass scene (standing, close, from above) are
-   produced by the Shots workflow. Check each, then re-run the match against
-   the browser for all three. Only the standing view has been matched so far,
-   at 60% size.
-2. Re-run the site deploy (workflow_dispatch) after new renders land; that is
-   what makes them appear.
-3. Known gaps: the book is drawn sharp, so where the photograph's focus falls
-   off across the book (the close view) the match is weaker; a pale cover
-   looks grey in the backlit standing view; nothing has been checked on a
-   phone; hardcover and gloss were checked by eye only.
-4. Next scenes: several books on a flight of steps; a lakeside seat; a book
-   where leaves are falling. Survey Poly Haven's seating and structures
-   models first (`shots/survey.py`).
-5. Pushing to the `shots` branch cancels a render in progress. Wait for it.
+1. Not yet checked on a real phone: petal frame rate and video recording time
+   on a budget Android are the open questions. Measured only on a software
+   GPU in the build sandbox (0.4 s per preview frame there).
+2. Video has no sound. The plan was free music; pick CC0 tracks.
+3. The close view's nearest edge is sharper in the browser than in the render.
+4. Petals do not cast shadows on the book.
+5. Next scenes: several books on a flight of steps; a lakeside seat; falling
+   leaves. Survey Poly Haven's seating and structures models first.
+6. Pushing to the `shots` branch cancels a render in progress. Wait for it.
 
 ## Places: seen and tuned on the live site (12 Dec 2026)
 
