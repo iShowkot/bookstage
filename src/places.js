@@ -8,15 +8,16 @@
 // live site). Without them each place falls back to a small stand-in capture
 // from @pmndrs/assets, so the tool still runs on a fresh clone.
 //
-// `asset` is the Poly Haven id. `surface` is what the book rests on.
+// `asset` is the Poly Haven id. `turn` is the direction the place faces when
+// first opened, chosen by eye on the live site. `surface` is what the book rests on.
 // `tone` colours the picker chip until the thumbnail arrives.
 export const PLACES = [
-  { id: 'cafe', asset: 'comfy_cafe', label: 'placeCafe', surface: 'wood', wood: 'walnut', standIn: 'lobby', tone: '#8a6a4c' },
+  { id: 'cafe', turn: 90, asset: 'comfy_cafe', label: 'placeCafe', surface: 'wood', wood: 'walnut', standIn: 'lobby', tone: '#8a6a4c' },
   { id: 'restaurant', asset: 'bush_restaurant', label: 'placeRestaurant', surface: 'wood', wood: 'oak', standIn: 'apartment', tone: '#b08a5e' },
-  { id: 'reading', asset: 'reading_room', label: 'placeReading', surface: 'wood', wood: 'oak', standIn: 'apartment', tone: '#c9b79a' },
-  { id: 'lounge', asset: 'lythwood_lounge', label: 'placeLounge', surface: 'wood', wood: 'walnut', standIn: 'lobby', tone: '#9a6b3d' },
-  { id: 'pier', asset: 'lake_pier', label: 'placePier', surface: 'planks', wood: 'weathered', standIn: 'sunset', tone: '#d79a6a' },
-  { id: 'lakeside', asset: 'lakeside', label: 'placeLakeside', surface: 'stone', standIn: 'park', tone: '#5f8fb5' },
+  { id: 'reading', turn: 270, asset: 'reading_room', label: 'placeReading', surface: 'wood', wood: 'oak', standIn: 'apartment', tone: '#c9b79a' },
+  { id: 'lounge', turn: 270, asset: 'lythwood_lounge', label: 'placeLounge', surface: 'wood', wood: 'walnut', standIn: 'lobby', tone: '#9a6b3d' },
+  { id: 'pier', turn: 180, asset: 'lake_pier', label: 'placePier', surface: 'planks', wood: 'weathered', standIn: 'sunset', tone: '#d79a6a' },
+  { id: 'lakeside', turn: 270, asset: 'lakeside', label: 'placeLakeside', surface: 'stone', standIn: 'park', tone: '#5f8fb5' },
   { id: 'garden', asset: 'garden_nook', label: 'placeGarden', surface: 'planks', wood: 'weathered', standIn: 'forest', tone: '#6f8f52' },
   { id: 'park', asset: 'rooitou_park', label: 'placePark', surface: 'planks', wood: 'oak', standIn: 'park', tone: '#b8a04e' },
   { id: 'waterfront', asset: 'golden_bay', label: 'placeWaterfront', surface: 'stone', standIn: 'dawn', tone: '#3b4f7a' },

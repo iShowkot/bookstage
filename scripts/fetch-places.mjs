@@ -17,7 +17,7 @@ import sharp from 'sharp';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'public', 'places');
 const src = await readFile(path.join(root, 'src', 'places.js'), 'utf8');
-const places = [...src.matchAll(/\{ id: '([\w-]+)', asset: '([\w-]+)'/g)].map((m) => ({ id: m[1], asset: m[2] }));
+const places = [...src.matchAll(/\{ id: '([\w-]+)',(?: turn: -?\d+,)? asset: '([\w-]+)'/g)].map((m) => ({ id: m[1], asset: m[2] }));
 if (!places.length) throw new Error('No places found in src/places.js');
 
 // Poly Haven asks API users to identify themselves.

@@ -126,7 +126,8 @@ function readLight(tex) {
   return {
     az: Math.atan2(dir.x, dir.z) / D2R,
     el: THREE.MathUtils.clamp(Math.asin(dir.y) / D2R, 24, 80),
-    exposure: THREE.MathUtils.clamp(0.7 / Math.max(ambient, 1e-4), 0.15, 8),
+    // In direct sun the exposure is set for the sunlit side, as a camera would.
+    exposure: THREE.MathUtils.clamp((0.6 / Math.max(ambient, 1e-4)) * (1 - 0.55 * THREE.MathUtils.smoothstep(share, 0.2, 0.7)), 0.15, 8),
     shadow: 0.2 + hard * 0.34,
     radius: 9 - hard * 6.5,
     share,
@@ -169,6 +170,20 @@ function balanced(tex, sun, strength = 0.85, calm = 0.5) {
 // Phones and small GPUs get the smaller backdrop.
 const SMALL = () => matchMedia('(max-width: 760px)').matches || (navigator.deviceMemory || 8) <= 4;
 
+async function loadBackdrop(id, size) {
+  const tex = await new THREE.TextureLoader().loadAsync(placeFile(id, `${size}.webp`));
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// The larger backdrop is worth fetching only on a big screen with a good
+// connection. Measured on the live site, 1 MB took over a minute on a slow one.
+const FAST = () => {
+  const c = navigator.connection;
+  return !c || (!c.saveData && (!c.effectiveType || c.effectiveType === '4g') && (c.downlink ?? 10) >= 5);
+};
+
 const lightCache = new Map();
 async function loadPlace(place, small) {
   const { places } = await placesManifest();
@@ -187,11 +202,9 @@ async function loadPlace(place, small) {
       }
       const [light, backdrop] = await Promise.all([
         lightCache.get(place.id),
-        new THREE.TextureLoader().loadAsync(placeFile(place.id, small ? '2k.webp' : '4k.webp')),
+        loadBackdrop(place.id, '2k'),
       ]);
-      backdrop.mapping = THREE.EquirectangularReflectionMapping;
-      backdrop.colorSpace = THREE.SRGBColorSpace;
-      return { id: place.id, ...light, backdrop, real: true };
+      return { id: place.id, ...light, backdrop, real: true, sharp: small };
     } catch {
       lightCache.delete(place.id);
     }
@@ -339,7 +352,7 @@ export class Stage {
     this.lightEl = def.light.el;
     this.camera.fov = def.fov ?? FOV;
     this.camera.updateProjectionMatrix();
-    if (def.place) this.looks[id] ??= { turn: 0, blur: 0.1, bright: 1 };
+    if (def.place) this.looks[id] ??= { turn: placeById(def.place).turn ?? 0, blur: 0.1, bright: 1 };
     if (this.place && this.place.id !== def.place) {
       this.place.backdrop?.dispose();
       this.place = null;
@@ -363,6 +376,7 @@ export class Stage {
       return;
     }
     if (got) this.place = got;
+    if (got && !got.sharp && FAST()) this.sharpen(got);
     this.scene.environment = this.place?.env ?? this.fallbackEnv;
     this.applyLook();
     this.ready = Promise.resolve();
@@ -385,6 +399,18 @@ export class Stage {
 
   get look() {
     return this.looks[this.sceneId];
+  }
+
+  // The place first appears with its small backdrop. The large one follows
+  // quietly and is swapped in if the writer is still there.
+  async sharpen(got) {
+    got.sharp = true;
+    const big = await loadBackdrop(got.id, '4k').catch(() => null);
+    if (!big) return;
+    if (this.place !== got) return big.dispose();
+    got.backdrop.dispose();
+    got.backdrop = big;
+    this.applyLook();
   }
 
   // Everything about a place the writer can change: which way it faces, how
@@ -470,6 +496,13 @@ export class Stage {
     if (!this.master) return;
     const d = this.master.userData.dims;
     const plan = (this.plan = this.def.arrange(d, this.opts, this.pose));
+    // In a real place a window or the sky behind the camera lays a grey
+    // sheen over the cover. A real laminate does that too, but it hides the
+    // artwork, so the cover's mirror-like reflection is turned down there.
+    const sheen = this.def.place ? 0.35 : 1;
+    this.master.traverse((o) => {
+      for (const m of [].concat(o.material || [])) if (m.isMeshPhysicalMaterial) m.specularIntensity = sheen;
+    });
     this.copies.clear();
     for (const b of plan.books) {
       const copy = this.master.clone();
