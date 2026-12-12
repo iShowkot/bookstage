@@ -190,6 +190,47 @@ What changed:
 - **Neutral greys stay.** The look moved from warm grey to Flow's cooler
   near-black, still with the book as the only coloured thing on screen.
 
+## Photo shots (composed photographs)
+
+Agreed 12 Dec 2026, after the first places went live: a blurred 360° backdrop
+behind a book on a table is one direction and stays, but it is not the
+"worth sharing" picture. The second direction is a composed photograph: the
+book lying in real grass, standing among falling petals, on a flight of
+steps, on a lakeside seat.
+
+- **Two kinds of scene, side by side.** Places and studio sets can be turned
+  and recoloured freely. Photo shots have a fixed camera and light, and are
+  for the best-quality picture.
+- **Each shot is built offline and rendered at photograph quality.** Scenes
+  are assembled in Blender from Poly Haven scans (CC0) and rendered with
+  Cycles by the Shots workflow on GitHub's machines. Source is `shots/` on
+  the `shots` branch; results land on the `shots-renders` branch.
+- **The writer's book is still real 3D, drawn live in the browser** into the
+  rendered picture. Each shot ships a plate (the place without a book, with
+  its shadow), a front layer with a book-shaped hole (grass and petals that
+  cross the book), a shading map (what the surroundings do to the light on
+  the book), the picture's own film response as a lookup cube, a small sky
+  with the sun split out, and the camera as numbers.
+- **Two gates per scene.** Look gate: finished stills are approved as
+  photographs before any browser work. Match gate: the browser's picture of
+  the sample book must be indistinguishable from the offline render of it.
+  First measured result (standing in grass, 60% size): the cover differs by
+  2 to 6 levels out of 255.
+- **Any trim size up to 160 x 235 mm rests in the same spot**; larger books
+  are scaled to fit. Standing books share a bottom edge, lying books a centre.
+- **A shot downloads at the size it was rendered**, 1440 x 1800.
+- **Shots appear on the site only when complete.** The deploy prepares them
+  from `shots-renders` and skips any that are missing layers.
+- **First scene: a book in field grass with blossom petals**, three views
+  (standing, close, from above). Chosen because it is the hardest case.
+
+## Bookshelf neighbours
+
+- **Well-known books, by language**: English, Bengali and Hindi sets of
+  classic titles with their authors, starting in the browser's language.
+- **Only titles and authors are used, in a spine design of our own.**
+  Publishers' cover designs are copyrighted artwork and are not reproduced.
+
 ## Not yet verified
 
 - Whether "Bookstage" clashes with an existing product name.
