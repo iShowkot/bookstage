@@ -510,7 +510,11 @@ if LAYERS:
     slab.hide_render = True
     book.hide_render = False
     book.visible_camera = True
-    bpy.context.view_layer.material_override = white
+    # Only the book is painted plain. (Overriding the whole layer would turn
+    # the grass white too and flood the book with bounced light.)
+    printed = list(book.data.materials)
+    for i in range(len(printed)):
+        book.data.materials[i] = white
     others = [o for o in col.objects if o not in (slab, cam, sun, book)]
     for o in others:
         o.visible_camera = False
@@ -520,7 +524,8 @@ if LAYERS:
     for o in others:
         o.hide_render = True
     render(f"{NAME}-bare.exr", "OPEN_EXR", samples=24)
-    bpy.context.view_layer.material_override = None
+    for i, m in enumerate(printed):
+        book.data.materials[i] = m
 
     def pixels(name):
         im = bpy.data.images.load(os.path.join(OUT, name))
