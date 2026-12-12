@@ -29,6 +29,8 @@
         <symbol id="i-snow" viewBox="0 0 24 24"><g><rect x="11" y="3" width="2" height="18" rx="1" /><rect x="11" y="3" width="2" height="18" rx="1" transform="rotate(60 12 12)" /><rect x="11" y="3" width="2" height="18" rx="1" transform="rotate(-60 12 12)" /></g></symbol>
         <symbol id="i-rain" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" /></symbol>
         <symbol id="i-none" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 0 1 5.6 11.2L7.8 6.4A7 7 0 0 1 12 5zM6.4 7.8l9.8 9.8A7 7 0 0 1 6.4 7.8z" /></symbol>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+        <symbol id="i-video" viewBox="0 0 24 24"><path d="M4 7h11v10H4zm11 3.5 5-3v9l-5-3" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
@@ -41,7 +43,13 @@
           <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><path d="M9 4h13a2 2 0 0 1 2 2v22H11a2 2 0 0 1-2-2z" fill="#f1b45c"/><rect x="13" y="9" width="7" height="2" fill="#0b0b0c"/></svg>
           <span>Bookstage</span>
         </a>
-        <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
+        <!-- In a scene: back to all places, its name, and Save. -->
+        <button class="back" id="back"><svg class="ic"><use href="#i-back" /></svg><span data-t="allPlaces"></span></button>
+        <h1 class="where" id="where"></h1>
+        <div class="topright">
+          <button class="save" id="saveBtn" aria-expanded="false" aria-controls="saveBox"><svg class="ic"><use href="#i-download" /></svg><span data-t="save"></span></button>
+          <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
+        </div>
       </header>
 
       <!-- In a photo: which angle on the scene. -->
@@ -62,142 +70,137 @@
         <p class="quiet"><span data-t="privacy"></span> <button class="link" id="trySample" data-t="trySample"></button></p>
       </section>
 
-      <!-- The tool. Two kinds of picture, then the scenes of that kind, then
-           the steps left to right. -->
-      <div class="dock" id="dock">
-        <div class="space" id="space" role="group" data-group="space" data-t-label="spaceLabel">
-          <button data-value="photo"><svg class="ic"><use href="#i-photo" /></svg><span data-t="spacePhoto"></span><small data-t="spacePhotoHint"></small></button>
-          <button data-value="3d"><svg class="ic"><use href="#i-cube" /></svg><span data-t="space3d"></span><small data-t="space3dHint"></small></button>
-          <button data-value="yours"><svg class="ic"><use href="#i-image" /></svg><span data-t="spaceYours"></span><small data-t="spaceYoursHint"></small></button>
-        </div>
-        <div class="scenebar">
-          <nav class="rail" id="rail" data-group="scene" data-t-label="tabScene"></nav>
-          <!-- What falls or floats in the picture: right beside the scene it falls on. -->
-          <div class="fxbar" id="fxbar" role="group" data-group="effect" data-t-label="effectLabel">
-            <span class="fxlabel" data-t="effectLabel"></span>
-            <button data-value="petals"><svg class="ic"><use href="#i-petal" /></svg><span data-t="effectPetals"></span></button>
-            <button data-value="leaves"><svg class="ic"><use href="#i-leaf" /></svg><span data-t="effectLeaves"></span></button>
-            <button data-value="snow"><svg class="ic"><use href="#i-snow" /></svg><span data-t="effectSnow"></span></button>
-            <button data-value="rain"><svg class="ic"><use href="#i-rain" /></svg><span data-t="effectRain"></span></button>
-            <button data-value="air"><svg class="ic"><use href="#i-spark" /></svg><span data-t="effectAir"></span></button>
-            <button data-value="none"><svg class="ic"><use href="#i-none" /></svg><span data-t="effectNone"></span></button>
+      <!-- After the cover: the writer's book in every place, to scroll and pick from. -->
+      <section class="gallery" id="gallery" hidden>
+        <div class="ghead">
+          <div>
+            <h2 id="galleryTitle"></h2>
+            <p class="sub" data-t="gallerySub"></p>
           </div>
-          <!-- Pinned at the end of the row, never scrolled out of sight. -->
-          <button class="tune" id="fxTuneBtn" aria-expanded="false" aria-controls="fxTune"><svg class="ic"><use href="#i-tune" /></svg><span class="sr" data-t="effectTune"></span></button>
+          <div class="coverchip">
+            <canvas id="coverThumb" width="56" height="80" aria-hidden="true"></canvas>
+            <span class="t"><b id="coverName"></b><small id="coverState"></small></span>
+            <button class="cta small-cta useCover" data-t="useMyCover"></button>
+          </div>
         </div>
-        <div class="fxtune" id="fxTune" hidden>
-          <label class="field"><span data-t="effectAmount"></span><input id="amount" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
-          <label class="field"><span data-t="effectWind"></span><input id="wind" type="range" min="-1" max="1" step="0.05" value="0" /></label>
-        </div>
-        <div class="steps" role="toolbar" data-t-label="steps">
-          <button data-open="cover" aria-expanded="false"><canvas id="coverThumb" width="56" height="80" aria-hidden="true"></canvas><span data-t="tabCover"></span></button>
-          <button data-open="book" aria-expanded="false"><svg class="ic"><use href="#i-book" /></svg><span data-t="tabBook"></span></button>
-          <button data-open="scene" aria-expanded="false"><svg class="ic"><use href="#i-tune" /></svg><span data-t="tabAdjust"></span></button>
-          <button data-open="place" aria-expanded="false"><svg class="ic"><use href="#i-move" /></svg><span data-t="tabPlace"></span></button>
-          <button class="cta" data-open="export" aria-expanded="false"><svg class="ic"><use href="#i-download" /></svg><span data-t="tabExport"></span></button>
-        </div>
-      </div>
+        <div class="ggrid" id="ggrid" role="list"></div>
+      </section>
 
-      <aside class="sheet" id="sheet" hidden>
-        <header>
-          <h2 id="sheetTitle"></h2>
-          <button class="round" id="sheetClose" data-t-label="close"><svg class="ic"><use href="#i-close" /></svg></button>
-        </header>
-
-        <div class="pane" data-pane="cover" hidden>
-          <div class="slot" data-slot="front"><span data-t="front"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
-          <details>
-            <summary data-t="moreArtwork"></summary>
-            <div class="slot" data-slot="spine"><span data-t="spine"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" data-t-label="remove" hidden>×</button></div>
-            <div class="slot" data-slot="back"><span data-t="back"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" data-t-label="remove" hidden>×</button></div>
-            <div class="slot" data-slot="wrap"><span data-t="wrap"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
-            <p class="help" data-t="wrapHelp"></p>
-          </details>
-          <div id="spineText">
-            <h3 data-t="spineText"></h3>
-            <label class="field"><span data-t="title"></span><input id="title" type="text" autocomplete="off" /></label>
-            <label class="field"><span data-t="author"></span><input id="author" type="text" autocomplete="off" /></label>
-            <p class="help warn" id="thin" data-t="spineTooThin" hidden></p>
-          </div>
+      <!-- In a scene: one panel, the same tabs wherever they apply. -->
+      <aside class="panel" id="panel" hidden>
+        <div class="tabs" role="tablist" id="tabs">
+          <button role="tab" data-tab="falling" aria-selected="false"><span data-t="tabFalling"></span></button>
+          <button role="tab" data-tab="place" aria-selected="false"><span data-t="tabMove"></span></button>
+          <button role="tab" data-tab="scene" aria-selected="false"><span data-t="tabScene"></span></button>
+          <button role="tab" data-tab="cover" aria-selected="false"><span data-t="tabCover"></span></button>
+          <button role="tab" data-tab="book" aria-selected="false"><span data-t="tabBook"></span></button>
         </div>
+        <div class="panes">
+          <div class="pane" data-pane="falling" role="tabpanel" hidden>
+            <div class="bubbles" role="group" data-group="effect" data-t-label="tabFalling">
+              <button data-value="petals"><span class="bub"><svg class="ic"><use href="#i-petal" /></svg></span><span data-t="effectPetals"></span></button>
+              <button data-value="leaves"><span class="bub"><svg class="ic"><use href="#i-leaf" /></svg></span><span data-t="effectLeaves"></span></button>
+              <button data-value="snow"><span class="bub"><svg class="ic"><use href="#i-snow" /></svg></span><span data-t="effectSnow"></span></button>
+              <button data-value="rain"><span class="bub"><svg class="ic"><use href="#i-rain" /></svg></span><span data-t="effectRain"></span></button>
+              <button data-value="air"><span class="bub"><svg class="ic"><use href="#i-spark" /></svg></span><span data-t="effectAir"></span></button>
+              <button data-value="none"><span class="bub"><svg class="ic"><use href="#i-none" /></svg></span><span data-t="effectNone"></span></button>
+            </div>
+            <div id="effectControls" class="row2">
+              <label class="field"><span data-t="effectAmount"></span><input id="amount" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
+              <label class="field"><span data-t="effectWind"></span><input id="wind" type="range" min="-1" max="1" step="0.05" value="0" /></label>
+            </div>
+          </div>
 
-        <div class="pane" data-pane="book" hidden>
-          <h3 data-t="format"></h3>
-          <div class="seg" data-group="format">
-            <button data-value="paperback" data-t="paperback"></button>
-            <button data-value="hardcover" data-t="hardcover"></button>
+          <div class="pane" data-pane="place" role="tabpanel" hidden>
+            <p class="help" data-t="placeHelp"></p>
+            <div class="row2">
+              <label class="field"><span data-t="placeSize"></span><input id="place-size" type="range" min="0.12" max="0.9" step="0.01" /></label>
+              <label class="field"><span data-t="placeTurn"></span><input id="place-turn" type="range" min="-60" max="60" step="1" /></label>
+              <label class="field"><span data-t="placeLight"></span><input id="place-light" type="range" min="-1" max="1" step="0.05" /></label>
+              <label class="field"><span data-t="placeShadow"></span><input id="place-shadow" type="range" min="0" max="1" step="0.05" /></label>
+            </div>
+            <button class="chip-btn" id="changePhoto"><svg class="ic"><use href="#i-image" /></svg><span data-t="changePhoto"></span></button>
           </div>
-          <label class="field"><span data-t="size"></span><select id="trim"></select></label>
-          <div class="row" id="customSize" hidden>
-            <label class="field"><span data-t="width"></span><input id="w" type="number" min="60" max="400" step="1" inputmode="numeric" /></label>
-            <label class="field"><span data-t="height"></span><input id="h" type="number" min="60" max="500" step="1" inputmode="numeric" /></label>
+
+          <div class="pane" data-pane="scene" role="tabpanel" hidden>
+            <div id="poseBlock">
+              <h3 data-t="pose"></h3>
+              <div class="seg" data-group="pose">
+                <button data-value="standing" data-t="standing"></button>
+                <button data-value="flat" data-t="flat"></button>
+              </div>
+            </div>
+            <div id="sceneOptions"></div>
+            <div id="placeLook" hidden>
+              <label class="field"><span data-t="turnPlace"></span><input id="turn" type="range" min="-180" max="180" step="1" /></label>
+              <label class="field"><span data-t="focus"></span><input id="blur" type="range" min="0" max="0.3" step="0.005" /></label>
+              <label class="field"><span data-t="brightness"></span><input id="bright" type="range" min="0.5" max="1.6" step="0.01" /></label>
+              <p class="help" id="standInNote" data-t="standIn" hidden></p>
+            </div>
+            <label class="field" id="lightField"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
+            <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
           </div>
-          <div class="row">
-            <label class="field"><span data-t="pages"></span><input id="pages" type="number" min="24" max="1500" step="2" inputmode="numeric" /></label>
-            <div class="field"><span data-t="paper"></span>
-              <div class="seg" data-group="paper">
-                <button data-value="cream" data-t="cream"></button>
-                <button data-value="white" data-t="white"></button>
+
+          <div class="pane" data-pane="cover" role="tabpanel" hidden>
+            <button class="cta wide useCover" data-t="useMyCover"></button>
+            <div class="slot" data-slot="front"><span data-t="front"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
+            <details>
+              <summary data-t="moreArtwork"></summary>
+              <div class="slot" data-slot="spine"><span data-t="spine"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" data-t-label="remove" hidden>×</button></div>
+              <div class="slot" data-slot="back"><span data-t="back"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" data-t-label="remove" hidden>×</button></div>
+              <div class="slot" data-slot="wrap"><span data-t="wrap"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
+              <p class="help" data-t="wrapHelp"></p>
+            </details>
+            <div id="spineText">
+              <h3 data-t="spineText"></h3>
+              <div class="row2">
+                <label class="field"><span data-t="title"></span><input id="title" type="text" autocomplete="off" /></label>
+                <label class="field"><span data-t="author"></span><input id="author" type="text" autocomplete="off" /></label>
+              </div>
+              <p class="help warn" id="thin" data-t="spineTooThin" hidden></p>
+            </div>
+          </div>
+
+          <div class="pane" data-pane="book" role="tabpanel" hidden>
+            <div class="row2">
+              <div class="field"><span data-t="format"></span>
+                <div class="seg" data-group="format">
+                  <button data-value="paperback" data-t="paperback"></button>
+                  <button data-value="hardcover" data-t="hardcover"></button>
+                </div>
+              </div>
+              <label class="field"><span data-t="size"></span><select id="trim"></select></label>
+            </div>
+            <div class="row" id="customSize" hidden>
+              <label class="field"><span data-t="width"></span><input id="w" type="number" min="60" max="400" step="1" inputmode="numeric" /></label>
+              <label class="field"><span data-t="height"></span><input id="h" type="number" min="60" max="500" step="1" inputmode="numeric" /></label>
+            </div>
+            <div class="row">
+              <label class="field"><span data-t="pages"></span><input id="pages" type="number" min="24" max="1500" step="2" inputmode="numeric" /></label>
+              <div class="field"><span data-t="paper"></span>
+                <div class="seg" data-group="paper">
+                  <button data-value="cream" data-t="cream"></button>
+                  <button data-value="white" data-t="white"></button>
+                </div>
+              </div>
+            </div>
+            <p class="readout"><span data-t="spineWidth"></span> <b id="spineMm"></b></p>
+            <div class="field"><span data-t="finish"></span>
+              <div class="seg" data-group="finish">
+                <button data-value="matte" data-t="matte"></button>
+                <button data-value="gloss" data-t="gloss"></button>
+                <button data-value="soft" data-t="softTouch"></button>
               </div>
             </div>
           </div>
-          <p class="readout"><span data-t="spineWidth"></span> <b id="spineMm"></b></p>
-          <h3 data-t="finish"></h3>
-          <div class="seg" data-group="finish">
-            <button data-value="matte" data-t="matte"></button>
-            <button data-value="gloss" data-t="gloss"></button>
-            <button data-value="soft" data-t="softTouch"></button>
-          </div>
         </div>
+      </aside>
 
-        <div class="pane" data-pane="scene" hidden>
-          <div id="poseBlock">
-            <h3 data-t="pose"></h3>
-            <div class="seg" data-group="pose">
-              <button data-value="standing" data-t="standing"></button>
-              <button data-value="flat" data-t="flat"></button>
-            </div>
-          </div>
-          <div id="sceneOptions"></div>
-          <div id="placeLook" hidden>
-            <label class="field"><span data-t="turnPlace"></span><input id="turn" type="range" min="-180" max="180" step="1" /></label>
-            <label class="field"><span data-t="focus"></span><input id="blur" type="range" min="0" max="0.3" step="0.005" /></label>
-            <label class="field"><span data-t="brightness"></span><input id="bright" type="range" min="0.5" max="1.6" step="0.01" /></label>
-            <p class="help" id="standInNote" data-t="standIn" hidden></p>
-          </div>
-          <label class="field" id="lightField"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
-          <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
-        </div>
-
-        <div class="pane" data-pane="place" hidden>
-          <p class="help" data-t="placeHelp"></p>
-          <label class="field"><span data-t="placeSize"></span><input id="place-size" type="range" min="0.12" max="0.9" step="0.01" /></label>
-          <label class="field"><span data-t="placeTurn"></span><input id="place-turn" type="range" min="-60" max="60" step="1" /></label>
-          <label class="field"><span data-t="placeLight"></span><input id="place-light" type="range" min="-1" max="1" step="0.05" /></label>
-          <label class="field"><span data-t="placeShadow"></span><input id="place-shadow" type="range" min="0" max="1" step="0.05" /></label>
-          <button class="chip-btn" id="changePhoto"><svg class="ic"><use href="#i-image" /></svg><span data-t="changePhoto"></span></button>
-        </div>
-
-        <div class="pane" data-pane="export" hidden>
-          <p class="help" id="shotSize" hidden></p>
-          <div id="frameBlock">
-          <h3 data-t="frame"></h3>
-          <div class="chips" data-group="frame">
-            <button data-value="free" data-t="frameFree"></button>
-            <button data-value="square" data-t="frameSquare"></button>
-            <button data-value="portrait" data-t="framePortrait"></button>
-            <button data-value="story" data-t="frameStory"></button>
-            <button data-value="wide" data-t="frameWide"></button>
-          </div>
-          <label class="field"><span data-t="resolution"></span><select id="res"></select></label>
-          </div>
-          <h3 data-t="fileType"></h3>
-          <div class="seg" data-group="type">
-            <button data-value="png" data-t="png"></button>
-            <button data-value="jpg" data-t="jpg"></button>
-            <button data-value="png-clear" data-t="pngClear"></button>
-            <button data-value="video" data-t="video"></button>
-          </div>
+      <!-- Save: says what you'll get, saves in one tap; the rest is one level down. -->
+      <div class="savebox" id="saveBox" role="dialog" data-t-label="save" hidden>
+        <div id="videoBlock">
+          <button class="cta wide" id="saveVideo"><svg class="ic"><use href="#i-video" /></svg><span data-t="saveVideo"></span></button>
+          <p class="help" id="videoNote"></p>
           <div id="musicBlock" hidden>
             <h3 data-t="music"></h3>
             <div class="chips" data-group="music" id="musicChips">
@@ -205,9 +208,31 @@
             </div>
             <p class="help" id="musicCredit"></p>
           </div>
-          <button class="cta wide" id="download"><svg class="ic"><use href="#i-download" /></svg><span data-t="download"></span></button>
         </div>
-      </aside>
+        <button class="cta wide" id="download"><svg class="ic"><use href="#i-image" /></svg><span data-t="savePicture"></span></button>
+        <p class="help" id="shotSize"></p>
+        <details class="more">
+          <summary data-t="moreOptions"></summary>
+          <div id="frameBlock">
+            <h3 data-t="frame"></h3>
+            <div class="chips" data-group="frame">
+              <button data-value="free" data-t="frameFree"></button>
+              <button data-value="square" data-t="frameSquare"></button>
+              <button data-value="portrait" data-t="framePortrait"></button>
+              <button data-value="story" data-t="frameStory"></button>
+              <button data-value="wide" data-t="frameWide"></button>
+            </div>
+            <label class="field"><span data-t="resolution"></span><select id="res"></select></label>
+          </div>
+          <h3 data-t="fileType"></h3>
+          <div class="seg" data-group="type">
+            <button data-value="jpg" data-t="jpg"></button>
+            <button data-value="png" data-t="png"></button>
+            <button data-value="png-clear" data-t="pngClear"></button>
+          </div>
+        </details>
+      </div>
+      <div class="scrim" id="scrim" hidden></div>
 
       <div class="overlay" id="overlay" hidden><span data-t="dropOverlay"></span></div>
       <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

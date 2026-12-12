@@ -69,7 +69,7 @@ const state = {
   pose: 'standing',
   frame: 'free',
   size: 1,
-  type: 'png',
+  type: 'jpg', // the still file type; a video is its own button
 };
 
 setLanguage('en');
@@ -106,6 +106,8 @@ function rebuild() {
   back ??= makeBack({ colour: spineColour, aspect: d.coverW / d.coverH });
   stage.setBook(buildBook(s, { front, spine, back, spineColour }, stage.renderer));
   if (shotNow) paintShot();
+  coverVersion++;
+  if (document.body.dataset.mode === 'gallery') refreshGallery();
 
   $('#spineMm').textContent = `${(d.spine * 1000).toFixed(1)} mm`;
   const ownSpine = Boolean(state.spine || state.wrap);
@@ -121,10 +123,14 @@ const rebuildSoon = () => {
   rebuildTimer = setTimeout(rebuild, 120);
 };
 
-// The Cover button in the dock wears the current cover.
+// The cover chip on the gallery wears the current cover, and says whether
+// it is still the sample.
 function paintThumb(front) {
   const c = $('#coverThumb');
   c.getContext('2d').drawImage(front, 0, 0, c.width, c.height);
+  $('#coverName').textContent = state.title.trim() || t('yourCover');
+  $('#coverState').textContent = t(state.isSample ? 'sampleCover' : 'yourCover');
+  $$('.useCover').forEach((b) => (b.textContent = t(state.isSample ? 'useMyCover' : 'changeCover')));
 }
 
 function refreshSlots() {
@@ -223,10 +229,24 @@ function syncSizeInputs() {
 const clamp = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
 
 function initControls() {
-  // The four steps in the dock each open one sheet.
-  $$('.steps button').forEach((b) => b.addEventListener('click', () => openSheet(b.getAttribute('aria-expanded') === 'true' ? null : b.dataset.open)));
-  $('#sheetClose').addEventListener('click', () => openSheet(null));
-  addEventListener('keydown', (e) => e.key === 'Escape' && openSheet(null));
+  // The panel's tabs; Save; back to all places.
+  $$('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  $('#tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const tabs = $$('#tabs button').filter((b) => !b.hidden);
+    const i = tabs.indexOf(document.activeElement);
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    if (!next) return;
+    next.focus();
+    openTab(next.dataset.tab);
+  });
+  $('#saveBtn').addEventListener('click', () => openSave($('#saveBox').hidden));
+  $('#scrim').addEventListener('click', () => openSave(false));
+  addEventListener('keydown', (e) => e.key === 'Escape' && openSave(false));
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('#saveBox').hidden && !$('#saveBox').contains(e.target) && !$('#saveBtn').contains(e.target) && e.target.id !== 'scrim') openSave(false);
+  });
+  $('#back').addEventListener('click', showGallery);
   $('#trySample').addEventListener('click', enterTool);
 
   // Artwork slots
@@ -240,6 +260,7 @@ function initControls() {
   input.addEventListener('change', () => (target === 'backdrop' ? takeBackdrop(input.files[0]) : takeFile(input.files[0], target)));
   pickBackdrop = () => pick('backdrop');
   $('#pick').addEventListener('click', () => pick('front'));
+  $$('.useCover').forEach((b) => b.addEventListener('click', () => pick('front')));
   $$('.slot').forEach((el) => {
     $('[data-act="choose"]', el).addEventListener('click', () => pick(el.dataset.slot));
     $('[data-act="clear"]', el)?.addEventListener('click', () => {
@@ -284,23 +305,14 @@ function initControls() {
   syncSizeInputs();
 
   // Scene
-  buildRail();
-  paintScene = group('scene', () => photoScene() ?? stage.wanted ?? stage.sceneId, (v) => {
-    stage.controls.autoRotate = false;
-    changeScene(v);
-  });
+  buildGallery();
+  paintScene = paintWhere;
   group('pose', () => state.pose, (v) => ((state.pose = v), stage.setPose(v)));
   $('#light').addEventListener('input', (e) => stage.setLightAngle(e.target.valueAsNumber));
   for (const key of ['turn', 'blur', 'bright']) $(`#${key}`).addEventListener('input', (e) => stage.setLook(key, e.target.valueAsNumber));
   $('#shadow').addEventListener('change', (e) => stage.setShadow(e.target.checked));
   syncScene();
 
-  // Photo or 3D
-  paintSpace = group('space', () => state.space, (v) => {
-    if (v === 'yours') return backdrop ? enterYours() : pickBackdrop();
-    if (v === state.space) return;
-    changeScene(v === 'photo' ? lastShot || shotsHere[0] : last3d || PLACE_ORDER[0]).then(paintScene);
-  });
   paintAngle = group('angle', () => shotNow && SHOTS.find((x) => x.id === shotNow.id)?.angle, (v) => {
     const shot = SHOTS.find((x) => x.scene === photoScene() && x.angle === v);
     if (shot) changeScene(shot.id);
@@ -308,24 +320,10 @@ function initControls() {
   paintEffect = group('effect', () => state.effect, (v) => {
     if (!v) return; // the tune button
     state.effect = v;
+    // Choosing something to fall starts it falling.
+    if (v !== 'none' && !calm) state.motion = 'falling';
     applyEffect();
-    $(`#fxbar [data-value="${v}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   });
-  // Amount and wind: a small popover over the effect row, not a whole sheet.
-  const tuneBtn = $('#fxTuneBtn');
-  const tune = $('#fxTune');
-  const showTune = (open) => {
-    tune.hidden = !open;
-    tuneBtn.setAttribute('aria-expanded', String(open));
-  };
-  tuneBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    showTune(tune.hidden);
-  });
-  document.addEventListener('pointerdown', (e) => {
-    if (!tune.hidden && !tune.contains(e.target) && !tuneBtn.contains(e.target)) showTune(false);
-  });
-  addEventListener('keydown', (e) => e.key === 'Escape' && showTune(false));
   for (const key of ['size', 'turn', 'light', 'shadow']) {
     const el = $(`#place-${key}`);
     el.value = state.place[key];
@@ -359,7 +357,8 @@ function initControls() {
   paintType = group('type', () => state.type, (v) => ((state.type = v), describeSize()));
   initMusic();
   $('#res').addEventListener('change', (e) => (state.size = Number(e.target.value)));
-  $('#download').addEventListener('click', download);
+  $('#download').addEventListener('click', () => download(false));
+  $('#saveVideo').addEventListener('click', () => download(true));
   fillSizes();
 }
 
@@ -427,17 +426,18 @@ function showAngles() {
 }
 
 async function takeBackdrop(file) {
-  if (!file) return paintSpace();
+  if (!file) return;
   try {
     backdrop = await loadBackdrop(file);
   } catch {
-    paintSpace();
     return toast(t('badImage'));
   }
   state.place = { ...PLACE_DEFAULT, light: state.place.light, shadow: state.place.shadow };
   for (const key of ['size', 'turn']) $(`#place-${key}`).value = state.place[key];
   enterTool();
-  enterYours();
+  const tile = tiles.get('yours');
+  if (tile) (tile.el.classList.remove('add'), (tile.done = -1));
+  openScene('yours');
   toast(t('dragBook'));
 }
 
@@ -533,9 +533,10 @@ function setSpace(space) {
   $('#frameBlock').hidden = photo;
   $('#shotSize').hidden = !photo;
   syncEffectUi();
-  const open = $('.steps [aria-expanded="true"]')?.dataset.open;
-  if ((photo && open === 'scene') || (space !== 'yours' && open === 'place')) openSheet(null);
-  if (!photo) $('#fxTune').hidden = true;
+  // Keep the open tab if this kind of scene has it; otherwise its first.
+  const open = $('#tabs [aria-selected="true"]')?.dataset.tab;
+  openTab(open && tabsFor(space).includes(open) ? open : tabsFor(space)[0]);
+  paintWhere();
 }
 
 // The effect controls, the play button and the Video file type follow
@@ -543,11 +544,10 @@ function setSpace(space) {
 function syncEffectUi() {
   const photo = state.space !== '3d';
   $('#motion').hidden = !photo || !hasEffect();
-  $('#fxTuneBtn').hidden = state.effect === 'none';
-  if (state.effect === 'none') $('#fxTune').hidden = true;
+  $('#effectControls').hidden = state.effect === 'none';
   $('[data-group="type"] [data-value="png-clear"]').hidden = photo;
-  $('[data-group="type"] [data-value="video"]').hidden = !photo || !hasEffect();
-  if ((photo && state.type === 'png-clear') || (!photo && state.type === 'video') || (state.type === 'video' && !hasEffect())) state.type = 'png';
+  $('#videoBlock').hidden = !photo || !hasEffect();
+  if (photo && state.type === 'png-clear') state.type = 'png';
   paintType();
   describeSize();
   setMotion(state.motion);
@@ -563,14 +563,16 @@ function applyEffect() {
 
 function describeSize() {
   const el = $('#shotSize');
-  $('#musicBlock').hidden = state.type !== 'video' || !musicTracks.length;
-  if (state.type !== 'video') preview(null);
-  $('#download span').textContent = t(state.type === 'video' ? 'downloadVideo' : 'download');
+  const video = !$('#videoBlock').hidden;
+  $('#musicBlock').hidden = !video || !musicTracks.length;
+  if (!video) preview(null);
+  $('#saveVideo span').textContent = t('saveVideo');
+  $('#download span').textContent = t('savePicture');
+  // With a video on offer it leads; the picture is the second choice.
+  $('#download').classList.toggle('second', video);
+  if (video) $('#videoNote').textContent = t('videoSize', { s: VIDEO.seconds, ...videoSize() });
   if (!shotNow) return;
-  el.textContent =
-    state.type === 'video'
-      ? t('videoSize', { s: VIDEO.seconds, ...videoSize() })
-      : t('shotSize', { w: shotNow.plate.naturalWidth, h: shotNow.plate.naturalHeight });
+  el.textContent = t('shotSize', { w: shotNow.plate.naturalWidth, h: shotNow.plate.naturalHeight });
 }
 
 function paintShot({ quick = false } = {}) {
@@ -719,8 +721,8 @@ function fillSizes() {
   res.value = String(state.size);
 }
 
-async function download() {
-  const btn = $('#download');
+async function download(video = false) {
+  const btn = video ? $('#saveVideo') : $('#download');
   const label = $('span', btn);
   btn.disabled = true;
   label.textContent = t('rendering');
@@ -729,7 +731,7 @@ async function download() {
     const [width, height] = exportSize();
     const jpg = state.type === 'jpg';
     let out;
-    if (shotNow && state.type === 'video') {
+    if (shotNow && video) {
       out = await makeVideo((p) => (label.textContent = t('recording', { p: Math.round(p * 100) })));
       if (!out) return;
     } else if (shotNow) {
@@ -766,6 +768,7 @@ async function download() {
   } finally {
     btn.disabled = false;
     describeSize();
+    openSave(false);
   }
 }
 
@@ -875,93 +878,233 @@ async function makeVideo(onProgress) {
 let paintScene = () => {};
 let paintType = () => {};
 
-// Places first, then the built studio sets. Each chip wears a thumbnail of
-// the place once its files are known to be on this server.
-function buildRail() {
-  const rail = $('#rail');
-  const add = (label, ids) => {
-    const g = document.createElement('span');
-    g.className = 'group';
-    g.dataset.kind = '3d';
-    g.textContent = t(label);
-    rail.append(g);
-    for (const id of ids) {
-      const def = SCENES[id];
-      const b = document.createElement('button');
-      b.dataset.value = id;
-      b.dataset.kind = '3d';
-      const th = document.createElement('span');
-      th.className = 'th';
-      th.style.backgroundColor = def.tone || SET_TONES[id];
-      b.append(th, t(def.label || SET_LABELS[id]));
-      rail.append(b);
-    }
-  };
-  const shotGroup = document.createElement('span');
-  shotGroup.className = 'group';
-  shotGroup.dataset.kind = 'photo';
-  shotGroup.textContent = t('groupShots');
-  shotGroup.hidden = true;
-  rail.append(shotGroup);
-  for (const scene of PHOTO_SCENES) {
-    const b = document.createElement('button');
-    b.dataset.value = scene.id;
-    b.dataset.kind = 'photo';
-    b.hidden = true;
-    const th = document.createElement('span');
-    th.className = 'th';
-    th.style.backgroundColor = scene.tone;
-    b.append(th, t(scene.label));
-    rail.append(b);
-  }
-  // Photo scenes appear only where their pictures are on this server.
-  shotsManifest().then(({ shots }) => {
-    shotsHere = SHOTS.map((x) => x.id).filter((id) => shots.includes(id));
-    $('#space [data-value="photo"]').hidden = !shotsHere.length;
-    for (const scene of PHOTO_SCENES) {
-      const first = shotsOf(scene.id).find((x) => shotsHere.includes(x.id));
-      const b = $(`.rail [data-value="${scene.id}"]`);
-      if (!first || !b) continue;
-      b.hidden = shotGroup.hidden = false;
-      $('.th', b).style.backgroundImage = `url("${shotFile(first.id, '-thumb.webp')}")`;
-    }
-  });
-  add('groupPlaces', PLACE_ORDER);
-  add('groupSets', SET_ORDER);
-  placesManifest().then(({ places }) => {
-    for (const id of places) {
-      const th = $(`.rail [data-value="${id}"] .th`);
-      if (th) th.style.backgroundImage = `url("${placeFile(id, 'thumb.webp')}")`;
-    }
-  });
-}
+// ---------- the gallery: the writer's book in every place ----------
+// One list of places, whatever makes them: finished photographs, live 3D
+// places and sets, and the writer's own photo. Every tile shows *their* book
+// there, so they choose by looking, not by reading labels. Photographs are
+// composed at once; 3D places are rendered one at a time as their tiles come
+// into view (each place is a download), on the stage's own renderer while
+// the gallery covers it.
 const SET_LABELS = { studio: 'sceneStudio', floating: 'sceneFloating', desk: 'sceneDesk', shelf: 'sceneShelf', store: 'sceneStore', nook: 'sceneNook' };
 const SET_TONES = { studio: '#e7e3dc', floating: '#24343f', desk: '#b3936b', shelf: '#6b4530', store: '#e9e5dc', nook: '#d9cdb8' };
+const TILE = [400, 500]; // 4:5, like the photographs
+let coverVersion = 0;
+let placesHere = [];
+const tiles = new Map(); // id -> { el, kind, done (cover version), visible }
+let tileQueue = Promise.resolve();
+let tileRun = 0; // bumped to cancel queued 3D renders
+let tileObserver = null;
 
-function openSheet(name) {
-  const sheet = $('#sheet');
-  const was = !sheet.hidden;
-  sheet.hidden = !name;
-  document.body.toggleAttribute('data-sheet', Boolean(name));
-  let opener;
-  $$('.steps button').forEach((b) => {
-    const on = b.dataset.open === name;
-    if (b.getAttribute('aria-expanded') === 'true') opener = b;
-    b.setAttribute('aria-expanded', String(on));
-    if (on) $('#sheetTitle').textContent = $('span', b).textContent;
-  });
-  $$('.pane').forEach((p) => (p.hidden = p.dataset.pane !== name));
-  if (name && !was) $('#sheetClose').focus({ preventScroll: true });
-  if (!name && was) opener?.focus({ preventScroll: true });
+function labelFor(id) {
+  if (id === 'yours') return t('spaceYours');
+  const ps = PHOTO_SCENES.find((x) => x.id === id);
+  if (ps) return t(ps.label);
+  const def = SCENES[id];
+  return t(def?.label || SET_LABELS[id] || id);
 }
 
-// Leave the first screen for the tool.
-function enterTool() {
-  if (document.body.dataset.mode === 'tool') return;
-  document.body.dataset.mode = 'tool';
-  stage.pullBack = 1;
-  layout();
+function buildGallery() {
+  const grid = $('#ggrid');
+  tileObserver = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const tile = tiles.get(e.target.dataset.id);
+        if (tile) tile.visible = e.isIntersecting;
+      }
+      refreshGallery();
+    },
+    { rootMargin: '200px 0px' }
+  );
+  const add = (id, kind, { tone, badge, sub } = {}) => {
+    const el = document.createElement('button');
+    el.className = 'tile';
+    el.dataset.id = id;
+    el.dataset.kind = kind;
+    el.setAttribute('role', 'listitem');
+    if (tone) el.style.backgroundColor = tone;
+    const img = document.createElement('canvas');
+    img.width = TILE[0];
+    img.height = TILE[1];
+    img.className = 'shot';
+    el.append(img);
+    if (badge) {
+      const b = document.createElement('span');
+      b.className = 'badge';
+      b.textContent = t(badge);
+      el.append(b);
+    }
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = labelFor(id);
+    if (sub) {
+      const small = document.createElement('small');
+      small.textContent = t(sub);
+      name.append(small);
+    }
+    el.append(name);
+    el.addEventListener('click', () => (id === 'yours' && !backdrop ? pickBackdrop() : openScene(id)));
+    grid.append(el);
+    tiles.set(id, { el, kind, done: -1, visible: false });
+    tileObserver.observe(el);
+    return el;
+  };
+  // Finished photographs first: they are the strongest pictures.
+  for (const scene of PHOTO_SCENES) add(scene.id, 'photo', { tone: scene.tone, badge: 'badgeMoves' }).hidden = true;
+  add('yours', 'yours', { sub: 'yourPhotoSub' }).classList.add('add');
+  for (const id of PLACE_ORDER) add(id, '3d', { tone: SCENES[id].tone, badge: 'badge3d' });
+  for (const id of SET_ORDER) add(id, '3d', { tone: SET_TONES[id], badge: 'badge3d' });
+
+  shotsManifest().then(({ shots }) => {
+    shotsHere = SHOTS.map((x) => x.id).filter((id) => shots.includes(id));
+    for (const scene of PHOTO_SCENES) {
+      const first = shotsOf(scene.id).find((x) => shotsHere.includes(x.id));
+      const tile = tiles.get(scene.id);
+      if (!first || !tile) continue;
+      tile.el.hidden = false;
+      tile.el.style.backgroundImage = `url("${shotFile(first.id, '-thumb.webp')}")`;
+    }
+    countPlaces();
+    refreshGallery();
+  });
+  // Until a 3D place is rendered with their book, its tile shows the place.
+  placesManifest().then(({ places }) => {
+    placesHere = places;
+    for (const id of places) {
+      const tile = tiles.get(id);
+      if (tile) tile.el.style.backgroundImage = `url("${placeFile(id, 'thumb.webp')}")`;
+    }
+  });
+  countPlaces();
+}
+
+function countPlaces() {
+  const n = [...tiles.values()].filter((x) => !x.el.hidden && x.kind !== 'yours').length;
+  $('#galleryTitle').textContent = t('galleryTitle', { n });
+}
+
+// Draw whatever tiles are on screen and out of date, one at a time.
+function refreshGallery() {
+  if (document.body.dataset.mode !== 'gallery' || !stage.master) return;
+  const run = tileRun;
+  for (const [id, tile] of tiles) {
+    if (!tile.visible || tile.el.hidden || tile.done === coverVersion || tile.queued === coverVersion) continue;
+    tile.queued = coverVersion;
+    const version = coverVersion;
+    tileQueue = tileQueue
+      .then(async () => {
+        if (run !== tileRun || document.body.dataset.mode !== 'gallery') return (tile.queued = -1);
+        tile.el.setAttribute('aria-busy', 'true');
+        const pic = await renderTile(id, tile.kind);
+        if (run !== tileRun) return (tile.queued = -1);
+        if (pic) {
+          const c = $('canvas.shot', tile.el);
+          const ctx = c.getContext('2d');
+          // Cover-fit into the 4:5 tile.
+          const k = Math.max(c.width / pic.width, c.height / pic.height);
+          const w = pic.width * k;
+          const h = pic.height * k;
+          ctx.drawImage(pic, (c.width - w) / 2, (c.height - h) / 2, w, h);
+          tile.el.classList.add('drawn');
+          tile.done = version;
+        }
+      })
+      .catch(() => {})
+      .finally(() => tile.el.removeAttribute('aria-busy'));
+  }
+}
+
+async function renderTile(id, kind) {
+  if (kind === 'photo') {
+    const first = shotsOf(id).find((x) => shotsHere.includes(x.id));
+    const shot = await loadShot(first.id);
+    return composeShot(shot, stage.master, stage.renderer);
+  }
+  if (kind === 'yours') {
+    if (!backdrop) return null;
+    return composeBackdrop(backdrop, stage.master, stage.renderer, state.place, { scale: 0.3 });
+  }
+  // A 3D place: load it on the stage (hidden behind the gallery), frame the
+  // book for a 4:5 tile and render a small picture.
+  if (SCENES[id]?.place && !placesHere.includes(id)) return null; // only its stand-in here
+  await stage.setScene(id);
+  if (stage.sceneId !== id || document.body.dataset.mode !== 'gallery') return null;
+  stage.resize(TILE[0], TILE[1], 1 / Math.min(devicePixelRatio || 1, 2));
   stage.frame();
+  const { blob } = await stage.exportImage({ width: TILE[0], height: TILE[1], type: 'image/jpeg', quality: 0.85 });
+  return createImageBitmap(blob);
+}
+
+// ---------- screens ----------
+
+function showGallery() {
+  tileRun++;
+  openSave(false);
+  leaveShot();
+  document.body.dataset.mode = 'gallery';
+  document.body.dataset.space = state.space = 'gallery';
+  $('#gallery').hidden = false;
+  $('#panel').hidden = true;
+  setMotion(state.motion);
+  countPlaces();
+  paintThumb(state.front);
+  refreshGallery();
+}
+
+// Open one place: its picture large, its own options in the panel.
+function openScene(id) {
+  tileRun++; // stop rendering tiles; the stage is needed
+  document.body.dataset.mode = 'scene';
+  $('#gallery').hidden = true;
+  $('#panel').hidden = false;
+  stage.controls.autoRotate = false;
+  window.scrollTo(0, 0);
+  if (id === 'yours') return enterYours();
+  return changeScene(id).then(() => {
+    layout();
+    if (!shotNow) stage.frame();
+    paintWhere();
+  });
+}
+
+// The name of the open place, in the top bar.
+function paintWhere() {
+  const where = $('#where');
+  if (state.space === 'yours') where.textContent = t('spaceYours');
+  else if (state.space === 'photo') where.textContent = labelFor(photoScene());
+  else where.textContent = labelFor(stage.wanted ?? stage.sceneId);
+}
+
+// The panel's tabs: each kind of scene has the ones that apply to it, in the
+// same order, so a tab is always in the same place.
+const tabsFor = (space) => (space === '3d' ? ['scene', 'cover', 'book'] : space === 'yours' ? ['falling', 'place', 'cover', 'book'] : ['falling', 'cover', 'book']);
+
+function openTab(name) {
+  const allowed = tabsFor(state.space);
+  if (!allowed.includes(name)) name = allowed[0];
+  $$('#tabs button').forEach((b) => {
+    b.hidden = !allowed.includes(b.dataset.tab);
+    b.setAttribute('aria-selected', String(b.dataset.tab === name));
+    b.tabIndex = b.dataset.tab === name ? 0 : -1;
+  });
+  $$('#panel .pane').forEach((p) => (p.hidden = p.dataset.pane !== name));
+}
+
+function openSave(open) {
+  const box = $('#saveBox');
+  box.hidden = !open;
+  $('#scrim').hidden = !open;
+  $('#saveBtn').setAttribute('aria-expanded', String(open));
+  if (open) {
+    syncEffectUi();
+    (box.querySelector('.cta:not([hidden]):not(.second)') || box.querySelector('.cta'))?.focus({ preventScroll: true });
+  } else preview(null);
+}
+
+// Leave the first screen: the writer's book in every place.
+function enterTool() {
+  if (document.body.dataset.mode !== 'hero') return;
+  stage.pullBack = 1;
+  showGallery();
 }
 
 // ---------- layout, drop, feedback ----------
@@ -1034,12 +1177,8 @@ initControls();
 initDrop();
 rebuild();
 new ResizeObserver(layout).observe($('#box'));
-// The stage keeps clear of the dock and, on small screens, of the open sheet.
-new ResizeObserver(() => {
-  document.documentElement.style.setProperty('--dock-h', `${$('#dock').offsetHeight}px`);
-  document.documentElement.style.setProperty('--sheet-h', `${$('#sheet').offsetHeight}px`);
-}).observe($('#dock'));
-new ResizeObserver(() => document.documentElement.style.setProperty('--sheet-h', `${$('#sheet').offsetHeight}px`)).observe($('#sheet'));
+// On phones the picture keeps clear of the panel below it.
+new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', `${$('#panel').offsetHeight}px`)).observe($('#panel'));
 layout();
 stage.frame();
 
@@ -1055,15 +1194,15 @@ const START = PLACE_ORDER[0];
 document.body.dataset.space = state.space;
 if (!navigator.connection?.saveData && !params.has('studio')) {
   const go = async () => {
-    if ((stage.wanted ?? stage.sceneId) !== 'studio') return;
+    if ((stage.wanted ?? stage.sceneId) !== 'studio' || document.body.dataset.mode !== 'hero') return;
     // A finished photograph where there is one; otherwise the first place.
     const { shots } = await shotsManifest();
     const first = SHOTS.map((x) => x.id).find((id) => shots.includes(id));
-    if ((stage.wanted ?? stage.sceneId) !== 'studio') return;
+    if ((stage.wanted ?? stage.sceneId) !== 'studio' || document.body.dataset.mode !== 'hero') return;
     changeScene(first || START).then(paintScene);
   };
   if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
   else setTimeout(go, 300);
 }
 
-window.bookstage = { VIDEO, takeBackdrop, get backdrop() { return backdrop; }, stage, state, takeFile, rebuild, enterTool, openSheet, loadShot, composeShot, changeScene, setMotion, get effects() { return effects; } };
+window.bookstage = { VIDEO, takeBackdrop, get backdrop() { return backdrop; }, stage, state, takeFile, rebuild, enterTool, openTab, openScene, showGallery, openSave, loadShot, composeShot, changeScene, setMotion, get effects() { return effects; } };
