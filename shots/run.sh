@@ -3,6 +3,4 @@
 set -e
 cd "$(dirname "$0")"
 SCALE="${SCALE:-60}"
-for shot in flat standing close; do
-  python scene.py -- "$shot" "$SCALE"
-done
+python scene.py -- standing "$SCALE" layers

@@ -24,6 +24,7 @@ import assets  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 SHOT = args[0] if args else "flat"
 SCALE = int(args[1]) if len(args) > 1 else 100
+LAYERS = len(args) > 2 and args[2] == "layers"
 OUT = os.path.join(HERE, "out")
 ART = os.path.join(HERE, "art")
 rng = random.Random(7)
@@ -230,14 +231,14 @@ blooms = load_parts("celandine_01")
 # lawn a few centimetres deep, which a book can lie in and still be seen.
 LAWN = (0.36, 0.5)
 gap = 0.05  # clumps this close to the book would push blades through it
-near = field(2600, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap)
+near = field(4600, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap)
 far = field(9000, (-5, 5), (1.6, 10.0), lambda p: np.ones(len(p), bool))
 front = field(700, (-1.6, 1.6), (-2.6, -1.3), lambda p: np.ones(len(p), bool))
 scatter("lawn", np.vstack([near, far, front]), turf, LAWN, 0.05)
 # Small tufts fill right up to the book's edge and lean over it.
 ring = field(40000, (-0.4, 0.4), (-0.4, 0.4), lambda p: (footprint_distance(p) > 0.004) & (footprint_distance(p) < gap + 0.03))
 scatter("edge", ring[:900], fine, (0.5, 0.8), 0.18)
-scatter("fill", field(5000, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap), fine, (0.5, 0.9), 0.1)
+scatter("fill", field(9000, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap), fine, (0.5, 0.9), 0.1)
 # A few seed stalks and wild flowers, kept clear of the book so it stays readable.
 scatter("stalks", field(160, (-2.5, 2.5), (-1.0, 5), lambda p: footprint_distance(p) > 0.14), stalks, (0.6, 0.9), 0.08)
 scatter("weeds", field(60, (-2, 2), (-0.9, 4), lambda p: footprint_distance(p) > 0.16), weeds, (0.45, 0.7), 0.05)
@@ -267,9 +268,9 @@ def petal_mesh():
     for v in bm.verts:
         x, y = v.co.x * 2, v.co.y * 2  # -1..1
         width = math.sqrt(max(0.0, 1 - y * y)) * (0.75 + 0.2 * y)
-        v.co.x = x * width * 0.0075
-        v.co.y = y * 0.011
-        v.co.z = (x * x) * 0.0022 + (y * y) * 0.0012  # a shallow cup
+        v.co.x = x * width * 0.0048
+        v.co.y = y * 0.007
+        v.co.z = (x * x) * 0.0014 + (y * y) * 0.0008  # a shallow cup
     mesh = bpy.data.meshes.new("petal")
     bm.to_mesh(mesh)
     bm.free()
@@ -305,7 +306,7 @@ def petal(loc, rot):
 
 
 # Caught on the grass tips.
-for _ in range(520):
+for _ in range(330):
     r = abs(rng.gauss(0, 0.55))
     a = rng.uniform(0, math.tau)
     p = np.array([[foot_c.x + math.cos(a) * r, foot_c.y + math.sin(a) * r * 1.3]])
@@ -319,7 +320,7 @@ if SHOT != "standing":
         w = book.matrix_world @ local
         petal(w, (book.rotation_euler.x + rng.uniform(-0.1, 0.1), book.rotation_euler.y + rng.uniform(-0.1, 0.1), rng.uniform(0, math.tau)))
 # In the air, drifting down between the lens and the book and beyond it.
-for _ in range(46 if SHOT == "standing" else 14):
+for _ in range(22 if SHOT == "standing" else 8):
     petal((rng.uniform(-0.5, 0.5), rng.uniform(-0.9, 0.9), rng.uniform(0.1, 0.55)), (rng.uniform(0, 6.3), rng.uniform(0, 6.3), rng.uniform(0, 6.3)))
 
 # ---------- light ----------
@@ -346,7 +347,7 @@ except Exception as e:  # noqa: BLE001
 
 # A low warm sun from behind and to the side, the light people wait for.
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 4.0
+sun.data.energy = 3.6
 sun.data.color = (1, 0.86, 0.68)
 sun.data.angle = math.radians(2.5)
 sun.rotation_euler = (math.radians(48), 0, math.radians(-140))
@@ -360,7 +361,7 @@ centre = book.matrix_world.translation.copy()
 VIEWS = {
     # where the camera sits, what it looks at, lens (mm), aperture
     "flat": (Vector((0.05, -0.3, 0.56)), centre + Vector((0, 0.01, 0)), 50, 4.0),
-    "close": (Vector((-0.26, -0.5, 0.26)), centre + Vector((0, 0.02, 0)), 70, 2.8),
+    "close": (Vector((-0.26, -0.5, 0.26)), centre + Vector((0, 0.02, 0)), 70, 5.6),
     "standing": (Vector((0.14, -0.95, 0.3)), centre + Vector((0, 0, 0.0)), 85, 2.4),
 }
 pos, look, lens, fstop = VIEWS[SHOT]
@@ -388,10 +389,131 @@ try:
     scene.view_settings.look = "AgX - Medium High Contrast"
 except Exception as e:  # noqa: BLE001
     log("look not set:", e)
-scene.view_settings.exposure = 0.9
-scene.render.image_settings.file_format = "JPEG"
-scene.render.image_settings.quality = 92
+scene.view_settings.exposure = 0.65
 os.makedirs(OUT, exist_ok=True)
-scene.render.filepath = os.path.join(OUT, f"grass-{SHOT}.jpg")
-bpy.ops.render.render(write_still=True)
-log("rendered", scene.render.filepath)
+
+
+def render(name, fmt="JPEG", alpha=False, samples=None):
+    img = scene.render.image_settings
+    img.file_format = fmt
+    img.color_mode = "RGBA" if alpha else "RGB"
+    if fmt == "OPEN_EXR":
+        img.color_depth = "16"
+    else:
+        img.quality = 92
+    scene.cycles.samples = samples or SAMPLES
+    scene.render.filepath = os.path.join(OUT, name)
+    bpy.ops.render.render(write_still=True)
+    log("rendered", name)
+
+
+SAMPLES = scene.cycles.samples
+NAME = f"grass-{SHOT}"
+
+# 1. The finished photograph, with the sample book in it. This is the
+#    picture that was approved, and the target the browser has to match.
+render(f"{NAME}.jpg")
+
+if LAYERS:
+    import json
+
+    # A stand-in the size of the largest book we expect. The writer's book
+    # may be any trim size up to this, resting in the same place.
+    SW, SH = 0.16, 0.235
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts:
+        v.co.x *= SW
+        v.co.y *= SH
+        v.co.z *= BT
+    slab_mesh = bpy.data.meshes.new("slab")
+    bm.to_mesh(slab_mesh)
+    bm.free()
+    white = bpy.data.materials.new("white")
+    white.use_nodes = True
+    wb = white.node_tree.nodes["Principled BSDF"]
+    wb.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1)
+    wb.inputs["Roughness"].default_value = 1
+    for key in ("Specular IOR Level",):
+        if key in wb.inputs:
+            wb.inputs[key].default_value = 0
+    slab_mesh.materials.append(white)
+    slab = bpy.data.objects.new("slab", slab_mesh)
+    col.objects.link(slab)
+    slab.rotation_euler = book.rotation_euler
+    # Lying down the two share a centre. Standing, they share a bottom edge.
+    lift = Vector((0, (SH - BH) / 2, 0)) if SHOT == "standing" else Vector()
+    slab.location = book.matrix_world @ lift
+    bpy.context.view_layer.update()
+    for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission"):
+        setattr(slab, flag, False)
+
+    # 2. The place without the book, but still wearing the book's shadow.
+    book.visible_camera = False
+    slab.hide_render = True
+    render(f"{NAME}-plate.jpg")
+
+    # 3. Everything that can come in front of a book: the same picture with a
+    #    book-shaped hole cut through it, soft where blades and blur cross it.
+    slab.hide_render = False
+    slab.is_holdout = True
+    render(f"{NAME}-front.webp", "WEBP", alpha=True)
+
+    # 4. How the place shades a book lying there: blade and petal shadows,
+    #    and the shade of the grass around it. Rendered on the white stand-in
+    #    with and without the surroundings; the ratio is the shading.
+    slab.is_holdout = False
+    book.hide_render = True
+    others = [o for o in col.objects if o not in (slab, cam, sun, book)]
+    for o in others:
+        o.visible_camera = False
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    render(f"{NAME}-lit.exr", "OPEN_EXR")
+    for o in others:
+        o.hide_render = True
+    render(f"{NAME}-bare.exr", "OPEN_EXR", samples=24)
+
+    def pixels(name):
+        im = bpy.data.images.load(os.path.join(OUT, name))
+        w, h = im.size
+        a = np.empty(w * h * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        return a.reshape(h, w, 4), im
+
+    lit, _ = pixels(f"{NAME}-lit.exr")
+    bare, im = pixels(f"{NAME}-bare.exr")
+    ratio = np.ones_like(lit)
+    on = bare[..., :3].max(axis=2) > 1e-3
+    ratio[on, :3] = np.clip(lit[on, :3] / np.maximum(bare[on, :3], 1e-3), 0, 1.6)
+    # Stored halved so that values above 1 (light bounced in from the grass) survive 8 bits.
+    ratio[..., :3] = np.clip(ratio[..., :3] * 0.5, 0, 1) ** (1 / 2.2)
+    out = bpy.data.images.new("shade", im.size[0], im.size[1], alpha=False)
+    out.colorspace_settings.name = "Non-Color"
+    out.pixels.foreach_set(ratio.ravel())
+    out.filepath_raw = os.path.join(OUT, f"{NAME}-shade.png")
+    out.file_format = "PNG"
+    out.save()
+    for f in (f"{NAME}-lit.exr", f"{NAME}-bare.exr"):
+        os.remove(os.path.join(OUT, f))
+
+    # 5. What the browser needs to stand its own book in exactly the same place.
+    def rows(m):
+        return [list(r) for r in m]
+
+    sun_dir = sun.matrix_world.to_quaternion() @ Vector((0, 0, 1))
+    json.dump(
+        {
+            "size": [scene.render.resolution_x, scene.render.resolution_y],
+            "camera": {"matrix": rows(cam.matrix_world), "fovY": math.degrees(cam.data.angle_y if scene.render.resolution_y >= scene.render.resolution_x else 2 * math.atan(math.tan(cam.data.angle_x / 2) * scene.render.resolution_y / scene.render.resolution_x))},
+            "book": {"matrix": rows(book.matrix_world), "size": [BW, BH, BT], "pose": "standing" if SHOT == "standing" else "lying"},
+            "slab": {"matrix": rows(slab.matrix_world), "size": [SW, SH, BT]},
+            "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
+            "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value},
+            "exposure": 0.65,
+            "look": "AgX - Medium High Contrast",
+        },
+        open(os.path.join(OUT, f"{NAME}.json"), "w"),
+        indent=1,
+    )
+    log("layers written")
