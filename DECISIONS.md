@@ -14,7 +14,7 @@ reason is given so you know what changes if you do.
 | Downloads | PNG (transparent), PNG/JPG with scene, named size presets, turntable video with optional CC0 music, one-click launch kit zip. |
 | Support button | "Buy me a cha": SupportKori for Bangladesh, a card option for everyone else. Never shown as a gate before download. Links live in one config file. |
 | Name and home | Bookstage, `iShowkot/bookstage`, GitHub Pages, MIT. |
-| First screen | The tool is the homepage, with a sample book already on stage. |
+| First screen | The tool is the homepage. It opens on the sample book in a real place with one button, upload; the controls appear after that. |
 | Devices | Full tool on desktop, working tool on phones. Budget Android is the baseline. |
 | Languages | English, Bangla, Hindi. Detected from browser language, then timezone. No IP lookup. |
 | Look | Quiet dark studio, neutral greys only. |
@@ -112,8 +112,80 @@ explore.
 - **The invitation card shrinks to a button on a narrow stage** so it no
   longer covers the book.
 
+## Real places
+
+- **Nine photographed places**: café, restaurant, reading room, lounge, lake
+  pier, lakeside, garden, park at dusk, evening waterfront. All are Poly Haven
+  360° captures (CC0); each id was checked against polyhaven.com.
+- **The files are downloaded at build time, not committed.** `npm run places`
+  fetches each place and writes a 1k HDR for light, a 4k and a 2k WebP
+  backdrop, and a thumbnail. The deploy workflow runs it and caches the
+  result. This keeps the repository small, and it is also the only route
+  available: the build environment cannot reach Poly Haven.
+- **4k backdrop on desktop, 2k on phones, no 8k.** The backdrop is always
+  shown out of focus, as a portrait lens would render it, so 8k buys little
+  and costs a lot of mobile data for an audience largely on metered
+  connections.
+- **The book rests on a small built surface** (round wooden table, slatted
+  table or stone slab) in front of the photograph, rather than on the
+  photograph's own ground. A 360° capture is taken from standing height, so
+  projecting its floor would put the book on a pavement.
+- **Light is read from the photograph.** On load the tool finds the brightest
+  source, how much of the light it accounts for, and the overall brightness.
+  From that it sets the shadow's direction, softness and strength, and the
+  exposure. No place is tuned by hand, so adding one is a single line.
+- **The light is white-balanced and partly desaturated; the backdrop is not.**
+  Open shade is blue and lamp light is orange. Left alone the cast lands on
+  the cover. Colour accuracy of the cover wins over strict physical truth.
+- **The shadow is caught by an invisible layer** and the shadow light adds no
+  brightness, so the sun in the photograph is not counted twice.
+- **Three controls per place**: turn the place, background blur, brightness.
+- **Stand-ins.** Where the files are missing (fresh clone, failed download)
+  each place falls back to a 512 px capture, shown heavily blurred, and the
+  Adjust sheet says so.
+- **The built "outdoor" bench scene is removed.** The photographed places
+  replace it.
+
+## Interface rework
+
+Reviewed with three lenses (evidence of real behaviour, Rams and usability
+heuristics, an accessibility-first checklist). What was wrong:
+
+- The one action that matters, adding a cover, was a small card in a corner
+  competing with about twenty always-visible controls.
+- Three separate navigation systems (tabs, scene strip, view pills) and four
+  "Choose" buttons before anything had happened.
+- Download, the goal, was hidden in the third tab.
+- On phones the stage got 40% of the screen and most controls sat below the fold.
+
+What changed:
+
+- **First screen: the picture and one button.** The sample book stands in a
+  real place, with a headline and "Upload your cover". A quiet text link
+  lets someone without a file at hand try the sample; published guidance on
+  first-use screens consistently favours a way in that needs no upload. It
+  is one line in `index.html` if it should go.
+- **The first place loads after first paint** and is skipped when the browser
+  asks to save data.
+- **One dock, in the manner of Google's Flow**: a floating rounded bar on a
+  near-black canvas. Places on top; underneath, four steps left to right in
+  the order people work: Cover, Book, Adjust, Download. Each opens one sheet.
+  Everything else is hidden until asked for.
+- **The sheet never covers the book.** On wide screens it sits at the side and
+  the stage moves over; on phones it rises above the dock and the stage
+  shrinks.
+- **Spine, back and print wrap are folded away** under one line; most people
+  only have a front cover.
+- **Touch targets are at least 44 px**, inputs are 16 px so iOS does not zoom,
+  focus rings are kept, motion respects the reduced-motion setting.
+- **Type is Google Sans Flex** (open licence), served from the site itself, so
+  no request goes to a font service. Bangla and Devanagari use system fonts.
+- **Neutral greys stay.** The look moved from warm grey to Flow's cooler
+  near-black, still with the book as the only coloured thing on screen.
+
 ## Not yet verified
 
 - Whether "Bookstage" clashes with an existing product name.
+- How the nine places look with their real photographs (see NEXT.md).
 - Real-device performance on a budget Android phone. So far it has only been
   run in desktop headless Chrome with software rendering.

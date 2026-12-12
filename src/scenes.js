@@ -1,10 +1,12 @@
-// The sets. Every scene is built in code from simple geometry and generated
-// textures, so the project ships no photographs or third-party models.
+// The scenes. Two kinds: sets built in code from simple geometry and
+// generated textures, and real photographed places (see places.js) where the
+// book rests on a small built surface in front of a 360° photograph.
 //
 // A scene describes: what it is made of (build), where the book or books go
 // (arrange), how it is lit, where the camera starts and how far it may roam,
 // and the few options that are safe to change.
 import * as THREE from 'three';
+import { PLACES } from './places.js';
 
 const D2R = Math.PI / 180;
 
@@ -115,36 +117,6 @@ export function gradientTexture(top, bottom) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-
-// An out-of-focus garden: soft discs of leaf and sky colour.
-function gardenTexture() {
-  const W = 1024, H = 640;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d');
-  const rnd = rng(21);
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#cfe3e6');
-  g.addColorStop(0.45, '#9dbf8c');
-  g.addColorStop(1, '#55733f');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  ctx.filter = 'blur(14px)';
-  const tones = ['#e9f3c9', '#7fa55f', '#3f6335', '#c7dc9a', '#f6f2cf', '#5e8a4a'];
-  for (let i = 0; i < 150; i++) {
-    ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
-    ctx.globalAlpha = 0.12 + rnd() * 0.3;
-    ctx.beginPath();
-    ctx.arc(rnd() * W, H * 0.12 + rnd() * H * 0.9, 14 + rnd() * 46, 0, 7);
-    ctx.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// ---------- shared parts ----------
 
 const WOODS = {
   oak: '#b3936b',
@@ -479,45 +451,118 @@ export const SCENES = {
       };
     },
   },
-
-  outdoor: {
-    env: 'park',
-    envTurn: 30,
-    envBackdrop: { blur: 0.22, gain: 0.9 },
-    options: [{ id: 'bench', label: 'optBench', type: 'swatch', default: '#9c7a55', values: ['#9c7a55', '#8d8a82', '#3f6b4a', '#e4e1d8', '#5b4030'] }],
-    light: { az: 55, el: 46, intensity: 4.2, colour: '#fff1d6', env: 0.85, radius: 2.5, map: 1024, shadow: 0 },
-    camera: { az: -20, el: 38, k: 1.05, polar: [20, 74], azRange: [-65, 65] },
-    background: () => gardenTexture(),
-    build(o) {
-      const group = new THREE.Group();
-      const wood = woodMaterial(o.bench, 2, 0.25, 1);
-      const slats = 7;
-      const sw = 0.085;
-      const gap = 0.012;
-      for (let i = 0; i < slats; i++) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.024, sw), wood);
-        m.position.set(0, -0.012, (i - (slats - 1) / 2) * (sw + gap));
-        m.castShadow = m.receiveShadow = true;
-        group.add(m);
-      }
-      return {
-        group,
-        apply(id, v) {
-          if (id === 'bench') setWood(wood, v, 1);
-        },
-        layout() {},
-      };
-    },
-    arrange(d) {
-      return {
-        books: [flat(d, 0, 0, 0, 0.3)],
-        contacts: [{ x: 0, z: 0, w: d.W, d: d.H, rot: 0.3 }],
-        focus: { c: [0, 0, 0], r: Math.hypot(d.W, d.H) / 2 + 0.03 },
-      };
-    },
-  },
 };
 
-export const SCENE_ORDER = ['studio', 'desk', 'shelf', 'store', 'nook', 'floating', 'outdoor'];
+// ---------- real places ----------
+
+// A table top, a slatted outdoor table or a stone ledge: just enough built
+// surface for the book to rest on. Everything around it is the photograph.
+const PLANKS = { weathered: '#9a8f80', oak: '#b3936b', teak: '#8a5f3c', white: '#e4e1d8', green: '#4d6b52' };
+const STONES = ['#b9b5ac', '#8f8c86', '#d9d4c8', '#5f6163', '#a99a86'];
+
+function stoneTexture() {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const rnd = rng(9);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = rnd() > 0.55 ? '#000' : '#fff';
+    ctx.globalAlpha = 0.02 + rnd() * 0.05;
+    const r = 0.5 + rnd() * 2.2;
+    ctx.beginPath();
+    ctx.arc(rnd() * S, rnd() * S, r, 0, 7);
+    ctx.fill();
+  }
+  return c;
+}
+
+const TOP_R = 0.46;
+
+function placeSurface(kind, colour) {
+  const group = new THREE.Group();
+  let recolour;
+  if (kind === 'planks') {
+    const wood = woodMaterial(colour, 3, 0.25, 1);
+    const slats = 13;
+    const sw = 0.095;
+    const gap = 0.008;
+    for (let i = 0; i < slats; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.026, sw), wood);
+      m.position.set(0, -0.013, (i - (slats - 1) / 2) * (sw + gap));
+      m.receiveShadow = true;
+      group.add(m);
+    }
+    recolour = (v) => setWood(wood, v, 1);
+  } else {
+    const stone = kind === 'stone';
+    const mat = stone
+      ? new THREE.MeshStandardMaterial({ map: canvasTex(stoneTexture(), 3, 3), color: colour, roughness: 0.86 })
+      : woodMaterial(colour, 1.6, 1.6, 5);
+    if (!stone) mat.roughness = 0.5;
+    // A round top with a softly turned edge.
+    const edge = 0.006;
+    const pts = [[0, 0], [TOP_R - edge, 0], [TOP_R - edge * 0.3, -edge * 0.3], [TOP_R, -edge], [TOP_R, -0.03], [0, -0.03]].map(([x, y]) => new THREE.Vector2(x, y));
+    const top = new THREE.Mesh(new THREE.LatheGeometry(pts, 96), mat);
+    // Lathe UVs wrap around the axis; lay the grain flat across the top instead.
+    const pos = top.geometry.attributes.position;
+    const uv = top.geometry.attributes.uv;
+    // The rim takes one flat tone from the middle of the texture.
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) < -edge * 0.5) uv.setXY(i, 0.5, 0.5);
+      else uv.setXY(i, pos.getX(i) / (TOP_R * 2) + 0.5, pos.getZ(i) / (TOP_R * 2) + 0.5);
+    }
+    top.receiveShadow = true;
+    group.add(top);
+    recolour = stone ? (v) => mat.color.set(v) : (v) => setWood(mat, v, 5);
+  }
+  // Catches the book's shadow without adding light of its own, so the
+  // surface keeps the brightness the photograph gives it.
+  const catcher = new THREE.Mesh(
+    kind === 'planks' ? new THREE.PlaneGeometry(1.5, 1.33) : new THREE.CircleGeometry(TOP_R - 0.004, 64),
+    new THREE.ShadowMaterial({ opacity: 0.3 })
+  );
+  catcher.rotation.x = -Math.PI / 2;
+  catcher.position.y = 0.0002;
+  catcher.receiveShadow = true;
+  group.add(catcher);
+  return { group, catcher, recolour };
+}
+
+function placeScene(place) {
+  const tones = place.surface === 'stone' ? STONES : Object.values(place.surface === 'planks' ? PLANKS : WOODS);
+  const first = place.surface === 'stone' ? STONES[0] : (place.surface === 'planks' ? PLANKS : WOODS)[place.wood];
+  return {
+    place: place.id,
+    label: place.label,
+    tone: place.tone,
+    fov: 30,
+    views: true,
+    poses: true,
+    options: [{ id: 'surface', label: place.surface === 'stone' ? 'optStone' : 'optTable', type: 'swatch', default: first, values: tones }],
+    // The key light here only casts the shadow; its direction, softness and
+    // strength are read from the photograph when it loads (see stage.js).
+    light: { az: 40, el: 50, intensity: 0.0001, colour: '#ffffff', env: 1, radius: 5, map: 1024, shadow: 0 },
+    camera: { az: -24, el: 9, k: 1.3, polar: [30, 87], azRange: null },
+    background: () => place.tone,
+    build(o) {
+      const s = placeSurface(place.surface, o.surface);
+      return { group: s.group, catcher: s.catcher, apply: (id, v) => id === 'surface' && s.recolour(v), layout() {} };
+    },
+    arrange(d, o, pose) {
+      if (pose === 'flat') {
+        return { books: [flat(d, 0, 0, 0, 0.25)], contacts: [{ x: 0, z: 0, w: d.W, d: d.H, rot: 0.25 }], focus: { c: [0, d.T / 2, 0], r: Math.hypot(d.W, d.H, d.T) / 2 }, above: true };
+      }
+      return { books: [{ p: [0, d.H / 2, 0], r: [0, 0, 0] }], contacts: [{ x: 0, z: 0, w: d.W, d: d.T }], focus: { c: [0, d.H / 2, 0], r: Math.hypot(d.W, d.H, d.T) / 2 } };
+    },
+  };
+}
+
+for (const place of PLACES) SCENES[place.id] = placeScene(place);
+
+export const PLACE_ORDER = PLACES.map((p) => p.id);
+export const SET_ORDER = ['studio', 'floating', 'desk', 'shelf', 'store', 'nook'];
 export const defaultsFor = (id) => Object.fromEntries(SCENES[id].options.map((o) => [o.id, o.default]));
 export { D2R };

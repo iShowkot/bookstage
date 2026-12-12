@@ -1,14 +1,15 @@
-name: Deploy to GitHub Pages
+name: Build and deploy
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -18,10 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # The photographed places are downloaded from Poly Haven (CC0) at build
+      # time rather than committed. Cached until the list or the script changes.
+      - uses: actions/cache@v4
+        with:
+          path: public/places
+          key: places-${{ hashFiles('src/places.js', 'scripts/fetch-places.mjs') }}
+      - run: npm run places
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with: { path: dist }
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
