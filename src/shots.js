@@ -11,7 +11,6 @@
 // map, and slipped between the plate and the front layer.
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { placeFile } from './places.js';
 
 const base = `${import.meta.env.BASE_URL}shots/`;
 const D2R = Math.PI / 180;
@@ -40,17 +39,18 @@ export function loadShot(id) {
           if (!r.ok) throw new Error(`shot ${id} is not on this server`);
           return r.json();
         });
-        const [plate, front, shadeImg, sky] = await Promise.all([
+        const [plate, front, shadeImg, filmImg, sky] = await Promise.all([
           image(`${base}${id}-plate.jpg`),
           image(`${base}${id}-front.webp`),
           image(`${base}${id}-shade.png`),
-          new HDRLoader().loadAsync(placeFile(meta.sky.place || 'park', 'light.hdr')),
+          image(`${base}${id}-film.png`),
+          new HDRLoader().loadAsync(`${base}${id}-sky.hdr`),
         ]);
         sky.mapping = THREE.EquirectangularReflectionMapping;
         const shade = new THREE.Texture(shadeImg);
         shade.colorSpace = THREE.NoColorSpace;
         shade.needsUpdate = true;
-        return { id, meta, plate, front, shade, sky };
+        return { id, meta, plate, front, shade, sky, film: filmCube(filmImg, meta.film.size) };
       })().catch((e) => {
         cache.delete(id);
         throw e;
@@ -60,24 +60,54 @@ export function loadShot(id) {
   return cache.get(id);
 }
 
+// The film response arrives as a strip of slices: red across each slice,
+// green up it, one slice per step of blue.
+function filmCube(img, n) {
+  const c = document.createElement('canvas');
+  c.width = n * n;
+  c.height = n;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const src = ctx.getImageData(0, 0, n * n, n).data;
+  const data = new Uint8Array(n * n * n * 4);
+  for (let b = 0; b < n; b++) {
+    for (let g = 0; g < n; g++) {
+      for (let r = 0; r < n; r++) {
+        const from = ((n - 1 - g) * n * n + b * n + r) * 4;
+        data.set(src.subarray(from, from + 4), (b * n * n + g * n + r) * 4);
+      }
+    }
+  }
+  const tex = new THREE.Data3DTexture(data, n, n, n);
+  tex.format = THREE.RGBAFormat;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 // The last step of the book's render: multiply by the shading map in linear
-// light, then the same film response the photograph was given.
+// light, then the film response the photograph itself was developed with.
 const finish = new THREE.ShaderMaterial({
-  uniforms: { tBook: { value: null }, tShade: { value: null }, gain: { value: 1 } },
+  uniforms: { tBook: { value: null }, tShade: { value: null }, tFilm: { value: null }, film: { value: new THREE.Vector3(32, -10, 16) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tBook; uniform sampler2D tShade; uniform float gain; varying vec2 vUv;
+    precision highp sampler3D;
+    uniform sampler2D tBook; uniform sampler2D tShade; uniform sampler3D tFilm; uniform vec3 film; varying vec2 vUv;
     void main() {
       vec4 book = texture2D(tBook, vUv);
+      vec3 light = book.a > 0.0 ? book.rgb / book.a : vec3(0.0);
       // Stored halved and gamma-encoded; see shots/scene.py.
-      vec3 shade = pow(texture2D(tShade, vUv).rgb, vec3(2.2)) * 2.0;
-      gl_FragColor = vec4(book.rgb * shade * gain, book.a);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      light *= pow(texture2D(tShade, vUv).rgb, vec3(2.2)) * 2.0;
+      // Scene light to a position in the film cube, on its log scale.
+      vec3 t = clamp((log2(max(light, 1e-7) / 0.18) - film.y) / film.z, 0.0, 1.0);
+      vec3 developed = texture(tFilm, (t * (film.x - 1.0) + 0.5) / film.x).rgb;
+      gl_FragColor = vec4(developed * book.a, book.a);
     }`,
   blending: THREE.NoBlending,
   depthTest: false,
   depthWrite: false,
+  toneMapped: false,
 });
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), finish);
 const quadScene = new THREE.Scene().add(quad);
@@ -144,8 +174,8 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
   renderer.clear();
   renderer.render(scene, camera);
   renderer.setRenderTarget(null);
-  renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 2 ** meta.exposure;
+  finish.uniforms.tFilm.value = shot.film;
+  finish.uniforms.film.value.set(meta.film.size, meta.film.low, meta.film.stops);
   finish.uniforms.tBook.value = target.texture;
   finish.uniforms.tShade.value = shot.shade;
   renderer.clear();
