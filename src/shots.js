@@ -144,12 +144,22 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
 
   const scene = new THREE.Scene();
   scene.environment = shot.sky;
-  scene.environmentRotation.y = (180 - meta.sky.turn) * D2R;
+  // Blender turns the sky the other way round from three.js (measured).
+  scene.environmentRotation.y = -meta.sky.turn * D2R;
   scene.environmentIntensity = meta.sky.strength;
   const [dx, dy, dz] = meta.sun.direction;
   const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(...meta.sun.colour, THREE.LinearSRGBColorSpace), meta.sun.energy);
   sun.position.set(dx, dz, -dy).multiplyScalar(10);
   scene.add(copy, sun, sun.target);
+  // The sun that was cut out of the sky copy, as a lamp of its own.
+  if (meta.sky.sun?.direction) {
+    const e = meta.sky.sun.irradiance;
+    const peak = Math.max(...e, 1e-6);
+    const skySun = new THREE.DirectionalLight(new THREE.Color().setRGB(e[0] / peak, e[1] / peak, e[2] / peak, THREE.LinearSRGBColorSpace), peak);
+    const [sx, sy, sz] = meta.sky.sun.direction;
+    skySun.position.set(sx, sz, -sy).multiplyScalar(10);
+    scene.add(skySun, skySun.target);
+  }
 
   const camera = new THREE.PerspectiveCamera(meta.camera.fovY, W / H, 0.02, 60);
   camera.matrixAutoUpdate = false;
