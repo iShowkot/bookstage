@@ -10,9 +10,5 @@ SHOT stalks 160 placed
 SHOT weeds 60 placed
 SHOT blooms 48 placed
 SHOT hdri loaded
-SHOT rendered grass-flat.jpg
-SHOT rendered grass-flat-plate.jpg
-SHOT rendered grass-flat-front.webp
 SHOT rendered grass-flat-lit.exr
 SHOT rendered grass-flat-bare.exr
-SHOT layers written
