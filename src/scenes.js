@@ -7,7 +7,7 @@
 // and the few options that are safe to change.
 import * as THREE from 'three';
 import { PLACES } from './places.js';
-import { SHELF_BOOKS, shelfLanguage } from './shelf-books.js';
+import { MIXED_SHELF } from './shelf-books.js';
 import { inkFor } from './textures.js';
 
 const D2R = Math.PI / 180;
@@ -227,7 +227,7 @@ function shelfSpine(colour, title, author, t, h) {
   ctx.rotate(Math.PI / 2);
   ctx.fillStyle = inkFor(colour);
   ctx.textBaseline = 'middle';
-  const family = 'Georgia, "Noto Serif Bengali", "Noto Sans Bengali", "Noto Serif Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Bangla", "Kohinoor Devanagari", serif';
+  const family = 'Georgia, "Noto Serif Bengali", "Noto Sans Bengali", "Noto Serif Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Bangla", "Kohinoor Devanagari", "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Sans CJK JP", serif';
   const fit = (text, weight, px, max) => {
     do ctx.font = `${weight} ${px}px ${family}`;
     while (ctx.measureText(text).width > max && --px > 7);
@@ -247,9 +247,9 @@ function shelfSpine(colour, title, author, t, h) {
   return tex;
 }
 
-function shelfBooks(group, fromX, dir, count, frontZ, seed, maxH, lang, offset = 0) {
+function shelfBooks(group, fromX, dir, count, frontZ, seed, maxH, offset = 0) {
   const rnd = rng(seed);
-  const titles = SHELF_BOOKS[lang] || SHELF_BOOKS.en;
+  const titles = MIXED_SHELF;
   let x = fromX;
   for (let i = 0; i < count; i++) {
     const t = 0.016 + rnd() * 0.03;
@@ -338,7 +338,6 @@ export const SCENES = {
   shelf: {
     options: [
       { id: 'display', label: 'optDisplay', type: 'choice', default: 'face', values: [['face', 'optFaceOut'], ['spine', 'optSpineOut']] },
-      { id: 'books', label: 'optShelfBooks', type: 'choice', default: shelfLanguage(), values: [['en', 'langEn'], ['bn', 'langBn'], ['hi', 'langHi']] },
       WOOD_OPTION('wood', 'optShelf', 'walnut'),
       { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[1], values: WALLS },
     ],
@@ -371,8 +370,8 @@ export const SCENES = {
           upper.position.y = gap + 0.014 + 0.028;
           neighbours.clear();
           const half = opts.display === 'spine' ? d.T / 2 + 0.001 : d.W / 2 + 0.035;
-          shelfBooks(neighbours, half, 1, 16, 0.045, 31, gap - 0.03, opts.books, 0);
-          shelfBooks(neighbours, -half, -1, 16, 0.045, 77, gap - 0.03, opts.books, 16);
+          shelfBooks(neighbours, half, 1, 16, 0.045, 31, gap - 0.03, 0);
+          shelfBooks(neighbours, -half, -1, 16, 0.045, 77, gap - 0.03, 16);
         },
       };
     },

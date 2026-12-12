@@ -463,3 +463,30 @@ body:not([data-mode="hero"]) .topright .round { display: none; }
 .viewrow .views button { min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; }
 .viewrow .views .th { width: 28px; height: 28px; border-radius: 50%; background: #333 center / cover; flex: none; margin-left: -8px; }
 @media (max-width: 420px) { .viewlabel { display: none; } .viewrow .views button { padding: 0 11px; } }
+
+/* ---------- compact controls: the picture gets the space ---------- */
+body[data-mode="scene"] .top { height: 56px; }
+body[data-mode="scene"] .box { top: 56px; }
+/* The panel is as tall as what it holds, up to a cap; long tabs scroll. */
+body[data-mode="scene"] .card { height: auto; max-height: min(230px, 30dvh); }
+.tabs { padding: 2px 8px 0; }
+.tabs button { min-height: 40px; font-size: 13.5px; }
+.pane { padding: 4px 16px 14px; }
+.bubbles { margin-top: 8px; }
+.bubbles .bub { width: 44px; height: 44px; }
+.bubbles .bub .ic { width: 20px; height: 20px; }
+.bubbles button { gap: 4px; font-size: 11.5px; }
+/* Amount and wind: one line, label beside the slider. */
+#effectControls { margin-top: 8px; gap: 0 20px; }
+#effectControls .field { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+#effectControls .field span { flex: none; font-size: 12.5px; color: var(--dim); margin: 0; }
+#effectControls .field input { flex: 1; min-width: 0; }
+/* View row and strip: smaller, closer together. */
+.viewrow { padding: 8px 12px 0; gap: 8px; }
+.viewlabel { font-size: 12.5px; }
+.viewrow .views button { min-height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
+.viewrow .views .th { width: 22px; height: 22px; margin-left: -6px; }
+.strip { gap: 8px; padding: 8px 12px 10px; }
+.strip button { width: 34px; height: 34px; }
+.strip .all { height: 34px; font-size: 13px; padding: 0 12px 0 10px; }
+.strip button[aria-current="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #fff; }

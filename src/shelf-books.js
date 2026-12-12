@@ -1,7 +1,13 @@
-// The neighbours on the bookshelf: well-known books a reader of each language
-// would recognise at a glance. Only the title and author are used, set in our
+// The neighbours on the bookshelf: well-known books in English, Bengali,
+// Hindi and Japanese, mixed on one shelf the way a real reader's shelf is. Only the title and author are used, set in our
 // own plain spine design; no publisher's cover is reproduced.
 export const SHELF_BOOKS = {
+  ja: [
+    ['吾輩は猫である', '夏目漱石'], ['こころ', '夏目漱石'], ['羅生門', '芥川龍之介'], ['雪国', '川端康成'],
+    ['人間失格', '太宰治'], ['銀河鉄道の夜', '宮沢賢治'], ['坊っちゃん', '夏目漱石'], ['舞姫', '森鷗外'],
+    ['たけくらべ', '樋口一葉'], ['細雪', '谷崎潤一郎'], ['斜陽', '太宰治'], ['山月記', '中島敦'],
+    ['伊豆の踊子', '川端康成'], ['走れメロス', '太宰治'], ['蜘蛛の糸', '芥川龍之介'], ['草枕', '夏目漱石'],
+  ],
   en: [
     ['Pride and Prejudice', 'Jane Austen'], ['Moby-Dick', 'Herman Melville'], ['Jane Eyre', 'Charlotte Brontë'], ['Great Expectations', 'Charles Dickens'],
     ['Wuthering Heights', 'Emily Brontë'], ['Frankenstein', 'Mary Shelley'], ['Middlemarch', 'George Eliot'], ['Dracula', 'Bram Stoker'],
@@ -34,8 +40,10 @@ export const SHELF_BOOKS = {
   ],
 };
 
-// Start with the reader's own language where the browser says so.
-export const shelfLanguage = () => {
-  const l = (navigator.language || 'en').toLowerCase();
-  return l.startsWith('bn') ? 'bn' : l.startsWith('hi') ? 'hi' : 'en';
-};
+// One mixed shelf: the four languages taken in turn.
+export const MIXED_SHELF = (() => {
+  const lists = [SHELF_BOOKS.en, SHELF_BOOKS.bn, SHELF_BOOKS.hi, SHELF_BOOKS.ja];
+  const out = [];
+  for (let i = 0; out.length < lists.reduce((n, l) => n + l.length, 0); i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  return out;
+})();
