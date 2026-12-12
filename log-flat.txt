@@ -1,0 +1,18 @@
+SHOT grass_medium_01 loaded 8 parts
+SHOT grass_medium_01 loaded 6 parts
+SHOT grass_bermuda_01 loaded 12 parts
+SHOT dandelion_01 loaded 3 parts
+SHOT celandine_01 loaded 5 parts
+SHOT lawn 14266 placed
+SHOT edge 900 placed
+SHOT fill 8927 placed
+SHOT stalks 160 placed
+SHOT weeds 60 placed
+SHOT blooms 48 placed
+SHOT hdri loaded
+SHOT rendered grass-flat.jpg
+SHOT rendered grass-flat-plate.jpg
+SHOT rendered grass-flat-front.webp
+SHOT rendered grass-flat-lit.exr
+SHOT rendered grass-flat-bare.exr
+SHOT layers written
