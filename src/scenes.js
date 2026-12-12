@@ -7,6 +7,8 @@
 // and the few options that are safe to change.
 import * as THREE from 'three';
 import { PLACES } from './places.js';
+import { SHELF_BOOKS, shelfLanguage } from './shelf-books.js';
+import { inkFor } from './textures.js';
 
 const D2R = Math.PI / 180;
 
@@ -206,16 +208,59 @@ function pencil() {
 // Anonymous neighbours for the shelf: muted cloth-bound volumes with no
 // titles, so nothing competes with the writer's book.
 const SHELF_TONES = ['#7b2f2a', '#28414f', '#c7b693', '#3b4a39', '#8a6a3f', '#1f1f22', '#a9a297', '#5c3f52', '#b0563a', '#31506b', '#d8cfb9', '#4a3a2c'];
-function shelfBooks(group, fromX, dir, count, frontZ, seed, maxH) {
+// A plain printed spine for a shelf neighbour: title at the head, author at
+// the foot, reading top to bottom. Kept small; these sit beside the writer's
+// book and are never the subject. Made once per book and reused.
+const spineCache = new Map();
+function shelfSpine(colour, title, author, t, h) {
+  const key = `${colour}|${title}|${t.toFixed(3)}|${h.toFixed(3)}`;
+  if (spineCache.has(key)) return spineCache.get(key);
+  const H = 640;
+  const W = Math.max(16, Math.round((H * t) / h));
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, W, H);
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillStyle = inkFor(colour);
+  ctx.textBaseline = 'middle';
+  const family = 'Georgia, "Noto Serif Bengali", "Noto Sans Bengali", "Noto Serif Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Bangla", "Kohinoor Devanagari", serif';
+  const fit = (text, weight, px, max) => {
+    do ctx.font = `${weight} ${px}px ${family}`;
+    while (ctx.measureText(text).width > max && --px > 7);
+  };
+  const m = H * 0.07;
+  fit(title, 600, Math.round(W * 0.52), (H - m * 2) * 0.6);
+  ctx.textAlign = 'left';
+  ctx.fillText(title, -H / 2 + m, 0);
+  ctx.globalAlpha = 0.8;
+  fit(author, 400, Math.round(W * 0.36), (H - m * 2) * 0.34);
+  ctx.textAlign = 'right';
+  ctx.fillText(author, H / 2 - m, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  spineCache.set(key, tex);
+  return tex;
+}
+
+function shelfBooks(group, fromX, dir, count, frontZ, seed, maxH, lang, offset = 0) {
   const rnd = rng(seed);
+  const titles = SHELF_BOOKS[lang] || SHELF_BOOKS.en;
   let x = fromX;
   for (let i = 0; i < count; i++) {
     const t = 0.016 + rnd() * 0.03;
     const h = Math.min(maxH, 0.17 + rnd() * 0.07);
     const d = 0.115 + rnd() * 0.04;
-    const cloth = new THREE.MeshStandardMaterial({ color: SHELF_TONES[Math.floor(rnd() * SHELF_TONES.length)], roughness: 0.82 });
+    const tone = SHELF_TONES[Math.floor(rnd() * SHELF_TONES.length)];
+    const cloth = new THREE.MeshStandardMaterial({ color: tone, roughness: 0.82 });
     const paper = new THREE.MeshStandardMaterial({ color: '#e7dfcc', roughness: 0.95 });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), [cloth, cloth, paper, paper, cloth, paper]);
+    const [title, author] = titles[(offset + i) % titles.length];
+    const spine = new THREE.MeshStandardMaterial({ map: shelfSpine(tone, title, author, t, h), roughness: 0.82 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), [cloth, cloth, paper, paper, spine, paper]);
     m.position.set(x + (dir * t) / 2, h / 2, frontZ - d / 2);
     m.castShadow = m.receiveShadow = true;
     // The last few lean, the way a not-quite-full shelf does.
@@ -293,6 +338,7 @@ export const SCENES = {
   shelf: {
     options: [
       { id: 'display', label: 'optDisplay', type: 'choice', default: 'face', values: [['face', 'optFaceOut'], ['spine', 'optSpineOut']] },
+      { id: 'books', label: 'optShelfBooks', type: 'choice', default: shelfLanguage(), values: [['en', 'langEn'], ['bn', 'langBn'], ['hi', 'langHi']] },
       WOOD_OPTION('wood', 'optShelf', 'walnut'),
       { id: 'wall', label: 'optWall', type: 'swatch', default: WALLS[1], values: WALLS },
     ],
@@ -325,8 +371,8 @@ export const SCENES = {
           upper.position.y = gap + 0.014 + 0.028;
           neighbours.clear();
           const half = opts.display === 'spine' ? d.T / 2 + 0.001 : d.W / 2 + 0.035;
-          shelfBooks(neighbours, half, 1, 16, 0.045, 31, gap - 0.03);
-          shelfBooks(neighbours, -half, -1, 16, 0.045, 77, gap - 0.03);
+          shelfBooks(neighbours, half, 1, 16, 0.045, 31, gap - 0.03, opts.books, 0);
+          shelfBooks(neighbours, -half, -1, 16, 0.045, 77, gap - 0.03, opts.books, 16);
         },
       };
     },
