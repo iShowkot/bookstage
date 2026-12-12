@@ -177,7 +177,8 @@ const develop = new THREE.ShaderMaterial({
         developed = texture(tFilm, (u * (film.x - 1.0) + 0.5) / film.x).rgb;
       } else {
         vec3 x = light * exposure;
-        x = x / (1.0 + x); // gentle shoulder
+        // Straight up to 0.8, then a soft shoulder to white.
+        x = mix(x, 0.8 + 0.2 * (1.0 - exp(-(x - 0.8) / 0.2)), step(0.8, x));
         developed = mix(12.92 * x, 1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x));
       }
       gl_FragColor = vec4(developed * c.a, c.a);

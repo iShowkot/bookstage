@@ -196,7 +196,7 @@ body[data-mode="hero"][data-shot] .top { background: none; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 24px); } }
 
 /* Photo or 3D: the first choice, and it decides everything below it. */
-.space { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 8px; border-radius: var(--r-m); background: rgba(0, 0, 0, 0.28); }
+.space { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 0 0 8px; border-radius: var(--r-m); background: rgba(0, 0, 0, 0.28); }
 .space button {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -220,9 +220,16 @@ body[data-mode="hero"][data-shot] .top { background: none; }
 body[data-space="photo"] .rail [data-kind="3d"],
 body[data-space="3d"] .rail [data-kind="photo"],
 body[data-space="photo"] .rail .group { display: none; }
-/* Adjust belongs to 3D, Effects to photos: four steps either way. */
-body[data-space="photo"] .steps [data-open="scene"],
-body:not([data-space="photo"]) .steps [data-open="effects"] { display: none; }
+/* Adjust belongs to 3D, Effects to photos, Place to the writer's own photo. */
+body:not([data-space="3d"]) .steps [data-open="scene"],
+body[data-space="3d"] .steps [data-open="effects"],
+body:not([data-space="yours"]) .steps [data-open="place"] { display: none; }
+body[data-space="yours"] .steps { grid-template-columns: repeat(5, 1fr); }
+body[data-space="yours"] .rail { display: none; }
+body[data-space="yours"] #shotCanvas { cursor: grab; touch-action: none; }
+body[data-space="yours"] #shotCanvas:active { cursor: grabbing; }
+.chip-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--chip, #2a2b30); color: inherit; border: 0; font: inherit; cursor: pointer; margin-top: 8px; }
+.chip-btn:hover { background: var(--chip-hover, #34353b); }
 
 .rail { display: flex; align-items: center; gap: 6px; padding: 2px 2px 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .rail::-webkit-scrollbar { display: none; }
@@ -411,4 +418,12 @@ input[type="range"] { width: 100%; accent-color: var(--text); min-height: 44px; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .rail button[aria-busy] .th { opacity: 0.45; }
+}
+
+/* Three kinds of picture on a phone: the hint lines would crowd the labels. */
+@media (max-width: 520px) {
+  .space button small { display: none; }
+  .space button { grid-template-columns: auto; justify-items: center; white-space: nowrap; }
+  .space button .ic { display: none; }
+  .space button { min-height: 44px; }
 }

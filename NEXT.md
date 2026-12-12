@@ -59,3 +59,7 @@ live site after each deploy.
 - Local trim sizes and store presets (verify Rokomari and local press sizes)
 
 See `DECISIONS.md` for what was agreed and why.
+
+## Status, Dec 12 2026
+Done: photo scenes in the strip with angles on the picture; effects engine (petals, leaves, snow, rain, light motes; amount, wind); Your photo (upload, place, effects, still and video).
+Next: new composed scenes one at a time (stone steps + several books + falling leaves; lakeside bench at golden hour + light motes; rainy window ledge + rain), each with its own default effect. Then phone testing on real devices, music excerpt offsets, Bengali/Hindi music.

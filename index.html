@@ -22,6 +22,8 @@
         <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></symbol>
         <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></symbol>
         <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5zM18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" /></symbol>
+        <symbol id="i-image" viewBox="0 0 24 24"><path d="M4 5h16v14H4zm2 2v8.6l3.6-3.6 2.9 2.9 3.4-4.4L18 13.3V7zm3 3.2a1.6 1.6 0 1 0 0-.01z" /></symbol>
+        <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2.5l3 3h-2v5.5h5.5v-2l3 3-3 3v-2H13v5.5h2l-3 3-3-3h2V13H5.5v2l-3-3 3-3v2H11V5.5H9z" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
@@ -58,15 +60,17 @@
       <!-- The tool. Two kinds of picture, then the scenes of that kind, then
            the steps left to right. -->
       <div class="dock" id="dock">
-        <div class="space" id="space" role="group" data-group="space" data-t-label="spaceLabel" hidden>
+        <div class="space" id="space" role="group" data-group="space" data-t-label="spaceLabel">
           <button data-value="photo"><svg class="ic"><use href="#i-photo" /></svg><span data-t="spacePhoto"></span><small data-t="spacePhotoHint"></small></button>
           <button data-value="3d"><svg class="ic"><use href="#i-cube" /></svg><span data-t="space3d"></span><small data-t="space3dHint"></small></button>
+          <button data-value="yours"><svg class="ic"><use href="#i-image" /></svg><span data-t="spaceYours"></span><small data-t="spaceYoursHint"></small></button>
         </div>
         <nav class="rail" id="rail" data-group="scene" data-t-label="tabScene"></nav>
         <div class="steps" role="toolbar" data-t-label="steps">
           <button data-open="cover" aria-expanded="false"><canvas id="coverThumb" width="56" height="80" aria-hidden="true"></canvas><span data-t="tabCover"></span></button>
           <button data-open="book" aria-expanded="false"><svg class="ic"><use href="#i-book" /></svg><span data-t="tabBook"></span></button>
           <button data-open="scene" aria-expanded="false"><svg class="ic"><use href="#i-tune" /></svg><span data-t="tabAdjust"></span></button>
+          <button data-open="place" aria-expanded="false"><svg class="ic"><use href="#i-move" /></svg><span data-t="tabPlace"></span></button>
           <button data-open="effects" aria-expanded="false"><svg class="ic"><use href="#i-spark" /></svg><span data-t="tabEffects"></span></button>
           <button class="cta" data-open="export" aria-expanded="false"><svg class="ic"><use href="#i-download" /></svg><span data-t="tabExport"></span></button>
         </div>
@@ -141,6 +145,15 @@
           </div>
           <label class="field" id="lightField"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
           <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
+        </div>
+
+        <div class="pane" data-pane="place" hidden>
+          <p class="help" data-t="placeHelp"></p>
+          <label class="field"><span data-t="placeSize"></span><input id="place-size" type="range" min="0.12" max="0.9" step="0.01" /></label>
+          <label class="field"><span data-t="placeTurn"></span><input id="place-turn" type="range" min="-60" max="60" step="1" /></label>
+          <label class="field"><span data-t="placeLight"></span><input id="place-light" type="range" min="-1" max="1" step="0.05" /></label>
+          <label class="field"><span data-t="placeShadow"></span><input id="place-shadow" type="range" min="0" max="1" step="0.05" /></label>
+          <button class="chip-btn" id="changePhoto"><svg class="ic"><use href="#i-image" /></svg><span data-t="changePhoto"></span></button>
         </div>
 
         <div class="pane" data-pane="effects" hidden>

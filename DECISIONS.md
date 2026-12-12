@@ -282,3 +282,7 @@ sheet in a photo; the view buttons and frame sizes vanished).
 - The strip shows one chip per photo scene (Grass). Its angles (Standing, Close, From above) are buttons on the photo itself, like the 3D views. Each scene remembers the angle last looked at. More scenes add chips, not rows of variants.
 - Photo mode's dock is Cover, Book, Effects, Download (Effects takes Adjust's slot; Adjust is 3D only).
 - One effects engine (src/effects.js) replaces the petals layer: petals, leaves, snow, rain, light motes, or none. Amount and wind sliders. Every particle is 3D in the scene's own space, lit by its sky and sun, developed through its film, blurred by its lens; petals and leaves land on a lying book; rain is drawn as the streak a 1/50 s shutter would see. With no effect, the play button and Video type are hidden.
+
+## Your photo (Dec 2026)
+- A third kind of picture beside Photo and 3D: the writer uploads a background, drags the book onto it (scroll or pinch to size), sets turn, light side and shadow in a Place step, and adds any effect. Stills save at the photo's size (long side up to 2400 px); video keeps the photo's shape with its short side 1080 (long side at most 1920).
+- Honest limit: this is a composite, not a re-photograph. Nothing is known of the photo's camera or light, so the book gets a 30° camera at its own height, light tinted by the photo's average colour, exposure from its brightness, and a soft contact shadow. The finished Photo scenes stay the high-quality route.

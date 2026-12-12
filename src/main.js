@@ -13,6 +13,7 @@ import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
 import { placeFile, placesManifest } from './places.js';
 import { SHOTS, PHOTO_SCENES, ANGLE_LABELS, shotsOf, loadShot, composeShot, shotRig, shotsManifest, shotFile } from './shots.js';
 import { EffectLayer } from './effects.js';
+import { loadBackdrop, backdropRig, composeBackdrop, PLACE_DEFAULT } from './backdrop.js';
 import { recordVideo } from './video.js';
 import { musicManifest, musicUrl, loadTrack } from './music.js';
 
@@ -47,6 +48,7 @@ const state = {
   space: '3d', // 'photo': finished scenes; '3d': places and sets to turn
   motion: calm ? 'still' : 'falling',
   effect: 'petals',
+  place: { ...PLACE_DEFAULT },
   amount: 1,
   wind: 0,
   music: 'calm',
@@ -235,7 +237,8 @@ function initControls() {
     input.value = '';
     input.click();
   };
-  input.addEventListener('change', () => takeFile(input.files[0], target));
+  input.addEventListener('change', () => (target === 'backdrop' ? takeBackdrop(input.files[0]) : takeFile(input.files[0], target)));
+  pickBackdrop = () => pick('backdrop');
   $('#pick').addEventListener('click', () => pick('front'));
   $$('.slot').forEach((el) => {
     $('[data-act="choose"]', el).addEventListener('click', () => pick(el.dataset.slot));
@@ -294,6 +297,7 @@ function initControls() {
 
   // Photo or 3D
   paintSpace = group('space', () => state.space, (v) => {
+    if (v === 'yours') return backdrop ? enterYours() : pickBackdrop();
     if (v === state.space) return;
     changeScene(v === 'photo' ? lastShot || shotsHere[0] : last3d || PLACE_ORDER[0]).then(paintScene);
   });
@@ -305,6 +309,17 @@ function initControls() {
     state.effect = v;
     applyEffect();
   });
+  for (const key of ['size', 'turn', 'light', 'shadow']) {
+    const el = $(`#place-${key}`);
+    el.value = state.place[key];
+    el.addEventListener('input', () => {
+      state.place[key] = el.valueAsNumber;
+      paintShot({ quick: true });
+    });
+    el.addEventListener('change', () => paintShot());
+  }
+  $('#changePhoto').addEventListener('click', () => pickBackdrop());
+  initDrag();
   for (const key of ['amount', 'wind']) {
     $(`#${key}`).addEventListener('input', (e) => {
       state[key] = e.target.valueAsNumber;
@@ -347,6 +362,9 @@ let effectPx = [2, 2]; // the effect canvas's size on screen, in device pixels
 let paintSpace = () => {};
 let paintAngle = () => {};
 let paintEffect = () => {};
+let pickBackdrop = () => {};
+let backdrop = null; // the writer's own photo, once chosen
+let quickTimer = 0;
 
 const photoScene = () => SHOTS.find((x) => x.id === (shotWanted ?? shotNow?.id))?.scene;
 const hasEffect = () => Boolean(shotNow && state.effect !== 'none');
@@ -391,6 +409,92 @@ function showAngles() {
   paintAngle();
 }
 
+async function takeBackdrop(file) {
+  if (!file) return paintSpace();
+  try {
+    backdrop = await loadBackdrop(file);
+  } catch {
+    paintSpace();
+    return toast(t('badImage'));
+  }
+  state.place = { ...PLACE_DEFAULT, light: state.place.light, shadow: state.place.shadow };
+  for (const key of ['size', 'turn']) $(`#place-${key}`).value = state.place[key];
+  enterTool();
+  enterYours();
+  toast(t('dragBook'));
+}
+
+function enterYours() {
+  shotWanted = 'yours';
+  shotNow = backdrop;
+  stage.controls.autoRotate = false;
+  document.body.dataset.shot = 'yours';
+  $('#angles').hidden = true;
+  setSpace('yours');
+  paintScene();
+  layout();
+  paintShot();
+}
+
+// Drag the book about on the photo; the wheel or a pinch changes its size.
+function initDrag() {
+  const frame = $('#shotCanvas');
+  const pointers = new Map();
+  let pinch = 0;
+  const at = (e) => {
+    const r = frame.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  };
+  const resize = (k) => {
+    state.place.size = Math.min(0.9, Math.max(0.12, state.place.size * k));
+    $('#place-size').value = state.place.size;
+    paintShot({ quick: true });
+  };
+  frame.addEventListener('pointerdown', (e) => {
+    if (state.space !== 'yours') return;
+    frame.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, at(e));
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
+  });
+  frame.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = at(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const now = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch > 0.01) resize(now / pinch);
+      pinch = now;
+      return;
+    }
+    // The pointer holds the book's foot, which stays inside the picture.
+    state.place.x = Math.min(0.97, Math.max(0.03, p[0]));
+    state.place.y = Math.min(0.99, Math.max(0.1, p[1] + state.place.size * 0.4));
+    paintShot({ quick: true });
+  });
+  const end = (e) => {
+    if (!pointers.delete(e.pointerId)) return;
+    pinch = 0;
+    if (!pointers.size) paintShot();
+  };
+  frame.addEventListener('pointerup', end);
+  frame.addEventListener('pointercancel', end);
+  frame.addEventListener(
+    'wheel',
+    (e) => {
+      if (state.space !== 'yours') return;
+      e.preventDefault();
+      resize(Math.exp(-e.deltaY * 0.0015));
+      clearTimeout(quickTimer);
+      quickTimer = setTimeout(() => paintShot(), 250);
+    },
+    { passive: false }
+  );
+}
+
 function leaveShot() {
   if (!shotNow && !shotWanted) return;
   shotNow = shotWanted = shotBase = null;
@@ -406,20 +510,20 @@ function setSpace(space) {
   state.space = space;
   document.body.dataset.space = space;
   paintSpace();
-  const photo = space === 'photo';
+  const photo = space !== '3d'; // a finished photo or the writer's own
   $('#views').hidden = photo || !SCENES[stage.sceneId]?.views;
-  $('#angles').hidden = !photo || $('#angles').children.length < 2;
+  $('#angles').hidden = space !== 'photo' || $('#angles').children.length < 2;
   $('#frameBlock').hidden = photo;
   $('#shotSize').hidden = !photo;
   syncEffectUi();
   const open = $('.steps [aria-expanded="true"]')?.dataset.open;
-  if ((photo && open === 'scene') || (!photo && open === 'effects')) openSheet(null);
+  if ((photo && open === 'scene') || (!photo && open === 'effects') || (space !== 'yours' && open === 'place')) openSheet(null);
 }
 
 // The effect controls, the play button and the Video file type follow
 // whether there is an effect to move.
 function syncEffectUi() {
-  const photo = state.space === 'photo';
+  const photo = state.space !== '3d';
   $('#motion').hidden = !photo || !hasEffect();
   $('#effectControls').hidden = state.effect === 'none';
   $('[data-group="type"] [data-value="png-clear"]').hidden = photo;
@@ -446,13 +550,17 @@ function describeSize() {
   if (!shotNow) return;
   el.textContent =
     state.type === 'video'
-      ? t('videoSize', { s: VIDEO.seconds, w: VIDEO.width, h: VIDEO.height })
+      ? t('videoSize', { s: VIDEO.seconds, ...videoSize() })
       : t('shotSize', { w: shotNow.plate.naturalWidth, h: shotNow.plate.naturalHeight });
 }
 
-function paintShot() {
+function paintShot({ quick = false } = {}) {
   if (!shotNow || !stage.master) return;
-  shotBase = composeShot(shotNow, stage.master, stage.renderer);
+  if (shotNow.yours) {
+    // While dragging, a smaller picture keeps up with the finger.
+    const k = quick ? Math.min(1, 900 / Math.max(shotNow.plate.width, shotNow.plate.height)) : 1;
+    shotBase = composeBackdrop(shotNow, stage.master, stage.renderer, state.place, { scale: k });
+  } else shotBase = composeShot(shotNow, stage.master, stage.renderer);
   const view = $('#shotCanvas');
   view.width = shotBase.width;
   view.height = shotBase.height;
@@ -462,7 +570,7 @@ function paintShot() {
     effects = new EffectLayer();
     $('#petalSlot').append(effects.canvas);
   }
-  effects.setRig(shotRig(shotNow, stage.master));
+  effects.setRig(shotNow.yours ? backdropRig(shotNow, stage.master, state.place, stage.renderer) : shotRig(shotNow, stage.master));
   applyEffect();
 }
 
@@ -686,12 +794,27 @@ function preview(id) {
 }
 
 // A short clip of the effect moving over the shot, Instagram's portrait size.
-const VIDEO = { width: 1080, height: 1350, fps: 30, seconds: 6 };
+const VIDEO = { short: 1080, long: 1920, fps: 30, seconds: 6 };
 let recording = false;
+// The clip keeps the picture's shape: its short side 1080, its long side at
+// most 1920 (so a 4:5 shot is 1080 x 1350, Instagram's portrait size).
+function videoSize() {
+  const w0 = shotBase?.width || 4;
+  const h0 = shotBase?.height || 5;
+  const even = (v) => Math.round(v / 2) * 2;
+  const short = Math.min(w0, h0);
+  const long = Math.max(w0, h0);
+  let S = VIDEO.short;
+  let L = (S * long) / short;
+  if (L > VIDEO.long) [L, S] = [VIDEO.long, (VIDEO.long * short) / long];
+  return w0 <= h0 ? { w: even(S), h: even(L) } : { w: even(L), h: even(S) };
+}
+
 async function makeVideo(onProgress) {
+  const { w: VW, h: VH } = videoSize();
   const canvas = document.createElement('canvas');
-  canvas.width = VIDEO.width;
-  canvas.height = VIDEO.height;
+  canvas.width = VW;
+  canvas.height = VH;
   const ctx = canvas.getContext('2d');
   recording = true;
   setMotion(state.motion);
@@ -712,12 +835,12 @@ async function makeVideo(onProgress) {
       draw: (i, seconds) => {
         effects.step(Math.max(0, seconds - previous));
         previous = seconds;
-        effects.render(VIDEO.width, VIDEO.height);
-        ctx.drawImage(shotBase, 0, 0, VIDEO.width, VIDEO.height);
-        ctx.drawImage(effects.canvas, 0, 0, VIDEO.width, VIDEO.height);
+        effects.render(VW, VH);
+        ctx.drawImage(shotBase, 0, 0, VW, VH);
+        ctx.drawImage(effects.canvas, 0, 0, VW, VH);
       },
     });
-    return { ...out, width: VIDEO.width, height: VIDEO.height };
+    return { ...out, width: VW, height: VH };
   } catch {
     toast(t('noVideo'));
     return null;
@@ -775,7 +898,7 @@ function buildRail() {
   // Photo scenes appear only where their pictures are on this server.
   shotsManifest().then(({ shots }) => {
     shotsHere = SHOTS.map((x) => x.id).filter((id) => shots.includes(id));
-    $('#space').hidden = !shotsHere.length;
+    $('#space [data-value="photo"]').hidden = !shotsHere.length;
     for (const scene of PHOTO_SCENES) {
       const first = shotsOf(scene.id).find((x) => shotsHere.includes(x.id));
       const b = $(`.rail [data-value="${scene.id}"]`);
@@ -924,4 +1047,4 @@ if (!navigator.connection?.saveData && !params.has('studio')) {
   else setTimeout(go, 300);
 }
 
-window.bookstage = { VIDEO, stage, state, takeFile, rebuild, enterTool, openSheet, loadShot, composeShot, changeScene, setMotion, get effects() { return effects; } };
+window.bookstage = { VIDEO, takeBackdrop, get backdrop() { return backdrop; }, stage, state, takeFile, rebuild, enterTool, openSheet, loadShot, composeShot, changeScene, setMotion, get effects() { return effects; } };
