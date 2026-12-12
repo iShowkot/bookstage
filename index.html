@@ -31,12 +31,14 @@
         <symbol id="i-none" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 0 1 5.6 11.2L7.8 6.4A7 7 0 0 1 12 5zM6.4 7.8l9.8 9.8A7 7 0 0 1 6.4 7.8z" /></symbol>
         <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
         <symbol id="i-video" viewBox="0 0 24 24"><path d="M4 7h11v10H4zm11 3.5 5-3v9l-5-3" /></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4.5 4.5h6v6h-6zm9 0h6v6h-6zm-9 9h6v6h-6zm9 0h6v6h-6z" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
 
     <main class="stage" id="stage">
-      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div><button class="play" id="motion" aria-pressed="true" hidden><svg class="ic on"><use href="#i-pause" /></svg><svg class="ic off"><use href="#i-play" /></svg></button></div></div>
+      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div><button class="arrow prev" id="prevPlace" data-t-label="prevPlace"><svg class="ic"><use href="#i-back" /></svg></button><button class="arrow next" id="nextPlace" data-t-label="nextPlace"><svg class="ic"><use href="#i-next" /></svg></button><div class="coach" id="coach" hidden></div><button class="play" id="motion" aria-pressed="true" hidden><svg class="ic on"><use href="#i-pause" /></svg><svg class="ic off"><use href="#i-play" /></svg></button></div></div>
 
       <header class="top">
         <a class="mark" href="./" aria-label="Bookstage">
@@ -44,8 +46,8 @@
           <span>Bookstage</span>
         </a>
         <!-- In a scene: back to all places, its name, and Save. -->
-        <button class="back" id="back"><svg class="ic"><use href="#i-back" /></svg><span data-t="allPlaces"></span></button>
-        <h1 class="where" id="where"></h1>
+        <button class="back round-btn" id="back" data-t-label="allPlaces" data-t-title="allPlaces"><svg class="ic"><use href="#i-grid" /></svg></button>
+        <h1 class="where"><span id="where"></span><small id="whereCount"></small></h1>
         <div class="topright">
           <button class="save" id="saveBtn" aria-expanded="false" aria-controls="saveBox"><svg class="ic"><use href="#i-download" /></svg><span data-t="save"></span></button>
           <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
@@ -74,6 +76,7 @@
       <section class="gallery" id="gallery" hidden>
         <div class="ghead">
           <div>
+            <button class="round-btn closeAll" id="closeAll" data-t-label="close"><svg class="ic"><use href="#i-close" /></svg></button>
             <h2 id="galleryTitle"></h2>
             <p class="sub" data-t="gallerySub"></p>
           </div>
@@ -88,6 +91,9 @@
 
       <!-- In a scene: one panel, the same tabs wherever they apply. -->
       <aside class="panel" id="panel" hidden>
+        <!-- Every place, small: the current one ringed. Tap to jump; the full grid behind "All". -->
+        <nav class="strip" id="strip" data-t-label="allPlaces"></nav>
+        <div class="card">
         <div class="tabs" role="tablist" id="tabs">
           <button role="tab" data-tab="falling" aria-selected="false"><span data-t="tabFalling"></span></button>
           <button role="tab" data-tab="place" aria-selected="false"><span data-t="tabMove"></span></button>
@@ -193,6 +199,7 @@
               </div>
             </div>
           </div>
+        </div>
         </div>
       </aside>
 

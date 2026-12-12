@@ -247,6 +247,28 @@ function initControls() {
     if (!$('#saveBox').hidden && !$('#saveBox').contains(e.target) && !$('#saveBtn').contains(e.target) && e.target.id !== 'scrim') openSave(false);
   });
   $('#back').addEventListener('click', showGallery);
+  $('#closeAll').addEventListener('click', () => openScene(currentPlace || sequence()[0]));
+  $('#prevPlace').addEventListener('click', () => step(-1));
+  $('#nextPlace').addEventListener('click', () => step(1));
+  addEventListener('keydown', (e) => {
+    if (document.body.dataset.mode !== 'scene' || e.target.closest('input, select, textarea, [role="tablist"]')) return;
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+  });
+  // Swipe a finished photograph for the next place (a 3D place turns under
+  // a drag, and on their own photo a drag moves the book).
+  let sx = null;
+  let sy = 0;
+  $('#shotCanvas').addEventListener('pointerdown', (e) => {
+    if (state.space === 'photo') ((sx = e.clientX), (sy = e.clientY));
+  });
+  addEventListener('pointerup', (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
+  });
   $('#trySample').addEventListener('click', enterTool);
 
   // Artwork slots
@@ -437,6 +459,7 @@ async function takeBackdrop(file) {
   enterTool();
   const tile = tiles.get('yours');
   if (tile) (tile.el.classList.remove('add'), (tile.done = -1));
+  buildStrip();
   openScene('yours');
   toast(t('dragBook'));
 }
@@ -954,8 +977,9 @@ function buildGallery() {
   for (const id of PLACE_ORDER) add(id, '3d', { tone: SCENES[id].tone, badge: 'badge3d' });
   for (const id of SET_ORDER) add(id, '3d', { tone: SET_TONES[id], badge: 'badge3d' });
 
-  shotsManifest().then(({ shots }) => {
+  shotsReady = shotsManifest().then(({ shots }) => {
     shotsHere = SHOTS.map((x) => x.id).filter((id) => shots.includes(id));
+    buildStrip();
     for (const scene of PHOTO_SCENES) {
       const first = shotsOf(scene.id).find((x) => shotsHere.includes(x.id));
       const tile = tiles.get(scene.id);
@@ -969,6 +993,7 @@ function buildGallery() {
   // Until a 3D place is rendered with their book, its tile shows the place.
   placesManifest().then(({ places }) => {
     placesHere = places;
+    buildStrip();
     for (const id of places) {
       const tile = tiles.get(id);
       if (tile) tile.el.style.backgroundImage = `url("${placeFile(id, 'thumb.webp')}")`;
@@ -979,7 +1004,8 @@ function buildGallery() {
 
 function countPlaces() {
   const n = [...tiles.values()].filter((x) => !x.el.hidden && x.kind !== 'yours').length;
-  $('#galleryTitle').textContent = t('galleryTitle', { n });
+  $('#galleryTitle').textContent = t('galleryTitle');
+  $('#gallery .ghead .sub').textContent = t('gallerySub', { n });
 }
 
 // Draw whatever tiles are on screen and out of date, one at a time.
@@ -1006,6 +1032,7 @@ function refreshGallery() {
           ctx.drawImage(pic, (c.width - w) / 2, (c.height - h) / 2, w, h);
           tile.el.classList.add('drawn');
           tile.done = version;
+          setStripThumb(id, c);
         }
       })
       .catch(() => {})
@@ -1034,6 +1061,96 @@ async function renderTile(id, kind) {
   return createImageBitmap(blob);
 }
 
+// ---------- one place at a time ----------
+// After the cover the writer lands in one place and flips to the next, like
+// photos. The strongest and most different places come first, so a few
+// flips show the range. Their own photo is the last stop, once they have one.
+const ORDER = ['grass', 'cafe', 'shelf', 'desk', 'pier', 'nook', 'lakeside', 'reading', 'studio', 'garden', 'restaurant', 'lounge', 'park', 'waterfront', 'floating', 'store'];
+let currentPlace = null;
+let shotsReady = null;
+const sequence = () => {
+  const known = [...PLACE_ORDER, ...SET_ORDER];
+  const list = [...ORDER, ...known.filter((id) => !ORDER.includes(id))].filter((id) => {
+    const ps = PHOTO_SCENES.find((x) => x.id === id);
+    return ps ? shotsOf(id).some((x) => shotsHere.includes(x.id)) : Boolean(SCENES[id]);
+  });
+  if (backdrop) list.push('yours');
+  return list;
+};
+
+function buildStrip() {
+  const strip = $('#strip');
+  strip.replaceChildren();
+  for (const id of [...sequence().filter((x) => x !== 'yours'), 'yours']) {
+    const b = document.createElement('button');
+    b.dataset.id = id;
+    b.title = labelFor(id);
+    b.setAttribute('aria-label', labelFor(id));
+    const ps = PHOTO_SCENES.find((x) => x.id === id);
+    if (ps) b.style.backgroundImage = `url("${shotFile(shotsOf(id).find((x) => shotsHere.includes(x.id)).id, '-thumb.webp')}")`;
+    else if (id === 'yours') b.classList.add('add');
+    else {
+      b.style.backgroundColor = SCENES[id]?.tone || SET_TONES[id] || '#333';
+      if (placesHere.includes(id)) b.style.backgroundImage = `url("${placeFile(id, 'thumb.webp')}")`;
+    }
+    if (stripThumbs[id]) b.style.backgroundImage = `url("${stripThumbs[id]}")`;
+    b.addEventListener('click', () => (id === 'yours' && !backdrop ? pickBackdrop() : openScene(id)));
+    strip.append(b);
+  }
+  const all = document.createElement('button');
+  all.className = 'all';
+  all.innerHTML = '<svg class="ic"><use href="#i-grid" /></svg>';
+  all.append(t('all'));
+  all.addEventListener('click', showGallery);
+  strip.append(all);
+  paintStrip();
+}
+const stripThumbs = {};
+function setStripThumb(id, canvas) {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 96;
+  const k = Math.max(96 / canvas.width, 96 / canvas.height);
+  c.getContext('2d').drawImage(canvas, (96 - canvas.width * k) / 2, (96 - canvas.height * k) / 2.6, canvas.width * k, canvas.height * k);
+  stripThumbs[id] = c.toDataURL('image/jpeg', 0.8);
+  const b = $(`#strip [data-id="${id}"]`);
+  if (b) b.style.backgroundImage = `url("${stripThumbs[id]}")`;
+}
+function paintStrip() {
+  const seq = sequence();
+  const i = seq.indexOf(currentPlace);
+  $$('#strip [data-id]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === currentPlace)));
+  $(`#strip [data-id="${currentPlace}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  $('#prevPlace').disabled = i <= 0;
+  $('#nextPlace').disabled = i < 0 || i >= seq.length - 1;
+  $('#whereCount').textContent = i >= 0 ? t('placeCount', { i: i + 1, n: seq.length }) : '';
+}
+function step(d) {
+  const seq = sequence();
+  const i = seq.indexOf(currentPlace);
+  const next = seq[i + d];
+  if (!next) return;
+  flipped();
+  openScene(next, d);
+}
+// The first time: a hint that there is more, gone after the first flip.
+const COACH = 'bookstage-flipped';
+function flipped() {
+  $('#coach').hidden = true;
+  try {
+    localStorage.setItem(COACH, '1');
+  } catch {}
+}
+function maybeCoach() {
+  let seen = false;
+  try {
+    seen = Boolean(localStorage.getItem(COACH));
+  } catch {}
+  const c = $('#coach');
+  c.textContent = t(matchMedia('(pointer: coarse)').matches ? 'coachSwipe' : 'coachNext');
+  c.hidden = seen || sequence().indexOf(currentPlace) !== 0;
+}
+
 // ---------- screens ----------
 
 function showGallery() {
@@ -1051,18 +1168,33 @@ function showGallery() {
 }
 
 // Open one place: its picture large, its own options in the panel.
-function openScene(id) {
+function openScene(id, dir = 0) {
   tileRun++; // stop rendering tiles; the stage is needed
+  currentPlace = id;
+  paintStrip();
+  const frame = $('#frame');
+  if (dir) {
+    frame.classList.remove('slide-l', 'slide-r');
+    void frame.offsetWidth;
+    frame.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
+  }
   document.body.dataset.mode = 'scene';
   $('#gallery').hidden = true;
   $('#panel').hidden = false;
   stage.controls.autoRotate = false;
   window.scrollTo(0, 0);
-  if (id === 'yours') return enterYours();
-  return changeScene(id).then(() => {
+  if (id === 'yours') return enterYours(), maybeCoach();
+  return changeScene(id).then(async () => {
+    if (currentPlace !== id) return;
     layout();
     if (!shotNow) stage.frame();
     paintWhere();
+    maybeCoach();
+    // A 3D place wears its own small picture in the strip once visited.
+    if (!shotNow && !stripThumbs[id] && stage.sceneId === id) {
+      const { blob } = await stage.exportImage({ width: 120, height: 150, type: 'image/jpeg', quality: 0.8 });
+      setStripThumb(id, await createImageBitmap(blob));
+    }
   });
 }
 
@@ -1072,6 +1204,7 @@ function paintWhere() {
   if (state.space === 'yours') where.textContent = t('spaceYours');
   else if (state.space === 'photo') where.textContent = labelFor(photoScene());
   else where.textContent = labelFor(stage.wanted ?? stage.sceneId);
+  paintStrip();
 }
 
 // The panel's tabs: each kind of scene has the ones that apply to it, in the
@@ -1101,10 +1234,12 @@ function openSave(open) {
 }
 
 // Leave the first screen: the writer's book in every place.
-function enterTool() {
+async function enterTool() {
   if (document.body.dataset.mode !== 'hero') return;
   stage.pullBack = 1;
-  showGallery();
+  document.body.dataset.mode = 'scene';
+  await shotsReady;
+  openScene(sequence()[0]);
 }
 
 // ---------- layout, drop, feedback ----------
