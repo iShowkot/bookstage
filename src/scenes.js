@@ -247,11 +247,69 @@ function shelfSpine(colour, title, author, t, h) {
   return tex;
 }
 
+// Real first-edition covers (public domain, see scripts/fetch-covers.mjs),
+// standing face out among the spines. Loaded once; until a cover arrives its
+// book stands in plain cloth, and the picture is redrawn when it does.
+const coverBase = `${import.meta.env.BASE_URL}covers/`;
+let coverList = null;
+const coverTex = new Map();
+function shelfCovers() {
+  coverList ??= fetch(`${coverBase}manifest.json`)
+    .then((r) => (r.ok ? r.json() : { covers: [] }))
+    .then((m) => m.covers || [])
+    .catch(() => []);
+  return coverList;
+}
+shelfCovers();
+function coverMaterial(cover) {
+  const mat = new THREE.MeshStandardMaterial({ color: '#8a7a64', roughness: 0.7 });
+  const done = (tex) => {
+    mat.map = tex;
+    mat.color.set('#ffffff');
+    mat.needsUpdate = true;
+    dispatchEvent(new Event('bookstage-dirty'));
+  };
+  if (coverTex.has(cover.id)) done(coverTex.get(cover.id));
+  else
+    new THREE.TextureLoader().loadAsync(`${coverBase}${cover.id}.webp`).then((tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      coverTex.set(cover.id, tex);
+      done(tex);
+    }, () => {});
+  return mat;
+}
+// Which covers face out, and where along each run of spines.
+const FACE_OUT = { 1: [[4, 'gatsby'], [10, 'rashomon']], [-1]: [[5, 'kokoro'], [11, 'agnibeena']] };
+let shelfCoverData = [];
+shelfCovers().then((c) => {
+  shelfCoverData = c;
+  if (c.length) dispatchEvent(new Event('bookstage-shelf'));
+});
+
 function shelfBooks(group, fromX, dir, count, frontZ, seed, maxH, offset = 0) {
   const rnd = rng(seed);
   const titles = MIXED_SHELF;
   let x = fromX;
+  const faces = new Map((FACE_OUT[dir] || []).map(([i, id]) => [i, shelfCoverData.find((c) => c.id === id)]).filter(([, c]) => c));
   for (let i = 0; i < count; i++) {
+    const face = faces.get(i);
+    if (face) {
+      // A real cover, standing face out, leaning back a little against the wall.
+      const h = Math.min(maxH, 0.2);
+      const w = h * face.aspect;
+      const t = 0.024;
+      const cloth = new THREE.MeshStandardMaterial({ color: '#5b4a3a', roughness: 0.8 });
+      const paper = new THREE.MeshStandardMaterial({ color: '#e7dfcc', roughness: 0.95 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), [paper, cloth, paper, paper, coverMaterial(face), cloth]);
+      const lean = 0.09;
+      m.rotation.x = -lean;
+      m.position.set(x + (dir * (w + 0.004)) / 2, (h / 2) * Math.cos(lean) + (t / 2) * Math.sin(lean), frontZ - t / 2 - 0.004 - (h / 2) * Math.sin(lean));
+      m.castShadow = m.receiveShadow = true;
+      group.add(m);
+      x += dir * (w + 0.006);
+      continue;
+    }
     const t = 0.016 + rnd() * 0.03;
     const h = Math.min(maxH, 0.17 + rnd() * 0.07);
     const d = 0.115 + rnd() * 0.04;

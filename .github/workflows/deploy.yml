@@ -40,6 +40,14 @@ jobs:
           key: music-${{ hashFiles('scripts/fetch-music.mjs') }}
       - run: (command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)) && npm run music
         continue-on-error: true
+      # Real covers for the bookshelf: public-domain first editions from
+      # Wikimedia Commons, licence checked each time. Spines only if this fails.
+      - uses: actions/cache@v4
+        with:
+          path: public/covers
+          key: covers-${{ hashFiles('scripts/fetch-covers.mjs') }}
+      - run: npm run covers
+        continue-on-error: true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'

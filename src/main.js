@@ -1316,6 +1316,10 @@ initControls();
 initDrop();
 rebuild();
 new ResizeObserver(layout).observe($('#box'));
+// A shelf cover that arrives after the scene is built asks for a redraw.
+addEventListener('bookstage-dirty', () => (stage.dirty = true));
+// If the list of shelf covers arrives after the shelf is built, lay it out again.
+addEventListener('bookstage-shelf', () => stage.sceneId === 'shelf' && stage.arrange());
 // On phones the picture keeps clear of the panel below it.
 new ResizeObserver(() => document.documentElement.style.setProperty('--panel-h', `${$('#panel').offsetHeight}px`)).observe($('#panel'));
 layout();

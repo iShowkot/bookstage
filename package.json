@@ -11,7 +11,8 @@
     "shots": "node scripts/prep-shots.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "music": "node scripts/fetch-music.mjs"
+    "music": "node scripts/fetch-music.mjs",
+    "covers": "node scripts/fetch-covers.mjs"
   },
   "dependencies": {
     "@fontsource-variable/google-sans-flex": "^5.3.5",
