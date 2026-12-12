@@ -323,7 +323,9 @@ if SHOT != "standing":
         w = book.matrix_world @ local
         petal(w, (book.rotation_euler.x + rng.uniform(-0.1, 0.1), book.rotation_euler.y + rng.uniform(-0.1, 0.1), rng.uniform(0, math.tau)))
 # In the air, drifting down between the lens and the book and beyond it.
-for _ in range(22 if SHOT == "standing" else 8):
+# Left out of the layers the browser uses: it draws its own airborne petals,
+# frozen in a still and falling in a video, and baked ones would hang in the air.
+for _ in range(0 if LAYERS else (22 if SHOT == "standing" else 8)):
     petal((rng.uniform(-0.5, 0.5), rng.uniform(-0.9, 0.9), rng.uniform(0.1, 0.55)), (rng.uniform(0, 6.3), rng.uniform(0, 6.3), rng.uniform(0, 6.3)))
 
 # ---------- light ----------
@@ -565,6 +567,9 @@ if LAYERS:
                 "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
                 "sky": {"asset": "rooitou_park", "turn": 200, "strength": bg.inputs[1].default_value, "sun": sky_sun},
                 "film": {"size": FILM, "low": FILM_LOW, "stops": FILM_STOPS},
+                # For the browser's own petals: the lens, and where the grass tops out.
+                "dof": {"focus": cam.data.dof.focus_distance, "fstop": cam.data.dof.aperture_fstop, "lens": cam.data.lens, "sensor": cam.data.sensor_width},
+                "grass": {"top": 0.09},
             },
             open(os.path.join(OUT, f"{NAME}.json"), "w"),
             indent=1,
