@@ -24,7 +24,7 @@ export const SHOTS = [
   { id: 'grass-standing', scene: 'grass', angle: 'standing', density: 1, dof: { fstop: 2.4, lens: 85 } },
   { id: 'grass-close', scene: 'grass', angle: 'close', density: 0.55, dof: { fstop: 5.6, lens: 70 } },
   { id: 'grass-flat', scene: 'grass', angle: 'above', density: 0.45, dof: { fstop: 4, lens: 50 } },
-  { id: 'steps-standing', scene: 'steps', angle: 'close', density: 0.8, dof: { fstop: 2.8, lens: 70 } },
+  { id: 'steps-standing', scene: 'steps', angle: 'close', density: 0.5, dof: { fstop: 2, lens: 70 } },
   { id: 'steps-wide', scene: 'steps', angle: 'wide', density: 1, dof: { fstop: 4, lens: 40 } },
 ];
 export const PHOTO_SCENES = [
