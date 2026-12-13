@@ -2,3 +2,8 @@ SHOT texture rock_surface ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor
 SHOT texture forest_leaves_02 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
 SHOT hdri autumn_forest_04
 SHOT rendered steps-standing.jpg
+SHOT rendered steps-standing-plate.jpg
+SHOT rendered steps-standing-front.webp
+SHOT rendered steps-standing-lit.exr
+SHOT rendered steps-standing-bare.exr
+SHOT layers written
