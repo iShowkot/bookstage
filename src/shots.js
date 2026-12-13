@@ -32,12 +32,15 @@ export const SHOTS = [
 // by a drag across the whole picture.
 export const TURNS = {
   'grass-standing': { from: -90, to: 90, step: 15, sens: 150 },
+  // 'grass-close': { from: -90, to: 90, step: 15, sens: 150 }, // re-rendering, framed tighter
+  'grass-flat': { from: -90, to: 90, step: 15, sens: 150 },
 };
 export const TURN_SHOTS = Object.entries(TURNS).flatMap(([base, s]) => {
   const entry = SHOTS.find((x) => x.id === base);
   const out = [];
   for (let a = s.from; a <= s.to; a += s.step) {
-    const id = `${entry.scene}-turn-${a < 0 ? 'm' : 'p'}${Math.abs(a)}`;
+    // The standing view's angles came first and keep their short names.
+    const id = `${base === 'grass-standing' ? entry.scene : base}-turn-${a < 0 ? 'm' : 'p'}${Math.abs(a)}`;
     out.push({ ...entry, id, turnOf: base, turn: a });
   }
   return out;
