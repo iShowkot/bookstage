@@ -49,6 +49,8 @@ export default {
   playPetals: 'Play the effect',
   angle: 'Angle',
   viewLabel: 'View',
+  dragHint: 'Drag to turn · double-click to reset',
+  dragHintTouch: 'Drag to turn · double-tap to reset',
   placeLabel: 'Place',
   angleStanding: 'Standing',
   angleClose: 'Close',

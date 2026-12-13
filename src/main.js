@@ -126,8 +126,7 @@ const rebuildSoon = () => {
 // The cover chip on the gallery wears the current cover, and says whether
 // it is still the sample.
 function paintThumb(front) {
-  const c = $('#coverThumb');
-  c.getContext('2d').drawImage(front, 0, 0, c.width, c.height);
+  for (const c of [$('#coverThumb'), $('#coverThumbPanel')]) c?.getContext('2d').drawImage(front, 0, 0, c.width, c.height);
   $('#coverName').textContent = state.title.trim() || t('yourCover');
   $('#coverState').textContent = t(state.isSample ? 'sampleCover' : 'yourCover');
   $$('.useCover').forEach((b) => (b.textContent = t(state.isSample ? 'useMyCover' : 'changeCover')));
@@ -1210,9 +1209,30 @@ const tabsFor = (space) => (space === '3d' ? ['scene', 'cover', 'book'] : space 
 function openTab() {
   const allowed = tabsFor(state.space);
   $$('#panel .pane[data-pane]').forEach((p) => (p.hidden = !allowed.includes(p.dataset.pane)));
-  $('#panel .sec-view').hidden = !$$('#panel .views').some((v) => !v.hidden);
+  // A 3D place turns by dragging the picture itself, so it needs no view buttons.
+  $('#panel .sec-view').hidden = state.space === '3d' || !$$('#panel .views').some((v) => !v.hidden);
+  showDragHint();
   paintRanges();
 }
+
+// On a 3D place: a hint on the picture that it turns, until the first drag.
+const DRAG_SEEN = 'bookstage-dragged';
+function showDragHint() {
+  let seen = false;
+  try {
+    seen = Boolean(localStorage.getItem(DRAG_SEEN));
+  } catch {}
+  $('#dragHint span').textContent = t(matchMedia('(pointer: coarse)').matches ? 'dragHintTouch' : 'dragHint');
+  $('#dragHint').hidden = seen || state.space !== '3d' || document.body.dataset.mode !== 'scene';
+}
+$('#canvas').addEventListener('pointerdown', () => {
+  try {
+    localStorage.setItem(DRAG_SEEN, '1');
+  } catch {}
+  $('#dragHint').hidden = true;
+});
+// Double-click (or double-tap) puts the view back.
+$('#canvas').addEventListener('dblclick', () => stage.frame());
 
 // A slider fills up to its value; the fill is drawn from --p.
 function paintRange(el) {

@@ -538,7 +538,7 @@ h3.sec b { color: var(--text); font-weight: 600; font-size: 13.5px; text-align: 
 .pscroll .row2 { display: block; }
 input[type="range"] {
   -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; border-radius: 9px; cursor: pointer;
-  background: linear-gradient(to right, #c9ccd1 var(--p, 50%), var(--raise) var(--p, 50%));
+  background: linear-gradient(to right, rgba(232, 234, 237, 0.38) var(--p, 50%), var(--raise) var(--p, 50%));
   box-shadow: inset 0 0 0 1px var(--line);
 }
 input[type="range"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -555,7 +555,7 @@ body[data-mode="scene"] :is(.arrow, .coach) { display: none !important; }
 
 /* The save options sit just above the pinned Save. */
 @media (min-width: 900px) {
-  .savebox { top: auto; bottom: 84px; right: 16px; width: 328px; }
+  .savebox { top: 60px; bottom: auto; right: 16px; width: 328px; }
 }
 
 /* Phones: the picture above, the same panel below, a fixed share of the screen. */
@@ -563,4 +563,39 @@ body[data-mode="scene"] :is(.arrow, .coach) { display: none !important; }
   body[data-mode="scene"] .panel { top: auto; left: 0; right: 0; width: auto; height: 48dvh; border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: 0 -1px 0 var(--line); }
   body[data-mode="scene"] .box { inset: 60px 10px calc(48dvh + 10px) 10px; }
   .pscroll { padding: 2px 16px 10px; }
+}
+
+/* A 3D place says it can be turned: a grab cursor, and a hint until the first drag. */
+body[data-mode="scene"][data-space="3d"] #canvas { cursor: grab; }
+body[data-mode="scene"][data-space="3d"] #canvas:active { cursor: grabbing; }
+.draghint {
+  position: absolute; left: 50%; bottom: 14px; z-index: 2; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px; background: rgba(15, 15, 17, 0.62); backdrop-filter: blur(10px); color: #fff;
+  font-size: 13px; white-space: nowrap; pointer-events: none; animation: hintIn 0.4s var(--ease) 0.6s both;
+}
+.draghint .ic { width: 16px; height: 16px; animation: sway 2.4s ease-in-out 1s infinite; }
+@keyframes hintIn { from { opacity: 0; transform: translate(-50%, 6px); } }
+@keyframes sway { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+body:not([data-mode="scene"]) .draghint { display: none !important; }
+
+/* Save in the top bar: one control, the action and its options joined. */
+.savegroup { display: none; }
+body[data-mode="scene"] .savegroup { display: flex; align-items: stretch; }
+.savegroup .cta { min-height: 40px; height: 40px; margin: 0; padding: 0 16px 0 14px; border-radius: 999px 0 0 999px; font-size: 14px; width: auto; }
+.savegroup #saveBtn { width: 40px; height: 40px; border: 0; border-left: 1px solid rgba(0, 0, 0, 0.18); border-radius: 0 999px 999px 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.savegroup #saveBtn:hover, .savegroup #saveBtn[aria-expanded="true"] { background: #dfe1e5; }
+.savegroup #saveBtn .ic { transition: transform 0.2s var(--ease); }
+.savegroup #saveBtn[aria-expanded="true"] .ic { transform: rotate(180deg); }
+
+/* Cover: one quiet row, the cover and its single action. */
+.coverrow { display: grid !important; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; background: var(--raise); border: 0 !important; }
+.coverrow canvas { width: 30px; height: 43px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
+.coverrow span { font-size: 14px; }
+.coverrow .state { font-style: normal; color: var(--dim); font-size: 13px; }
+.coverrow .small { min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--hover); }
+
+/* Phones: the place's name is in the Place section, so the top bar keeps room for Save. */
+@media (max-width: 600px) {
+  body[data-mode="scene"] .where { display: none; }
+  body[data-mode="scene"] .top { justify-content: flex-end; }
 }

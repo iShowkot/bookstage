@@ -33,12 +33,14 @@
         <symbol id="i-video" viewBox="0 0 24 24"><path d="M4 7h11v10H4zm11 3.5 5-3v9l-5-3" /></symbol>
         <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
         <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4.5 4.5h6v6h-6zm9 0h6v6h-6zm-9 9h6v6h-6zm9 0h6v6h-6z" /></symbol>
+        <symbol id="i-turn" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" /></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></symbol>
         <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4M13.5 5l-3 14" /></symbol>
       </defs>
     </svg>
 
     <main class="stage" id="stage">
-      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div><button class="arrow prev" id="prevPlace" data-t-label="prevPlace"><svg class="ic"><use href="#i-back" /></svg></button><button class="arrow next" id="nextPlace" data-t-label="nextPlace"><svg class="ic"><use href="#i-next" /></svg></button><div class="coach" id="coach" hidden></div><button class="play" id="motion" aria-pressed="true" hidden><svg class="ic on"><use href="#i-pause" /></svg><svg class="ic off"><use href="#i-play" /></svg></button></div></div>
+      <div class="box" id="box"><div class="frame" id="frame"><canvas id="canvas" aria-label="Your book on stage. Drag to turn it."></canvas><canvas id="shotCanvas" role="img" data-t-label="shotAlt"></canvas><div class="petalSlot" id="petalSlot"></div><button class="arrow prev" id="prevPlace" data-t-label="prevPlace"><svg class="ic"><use href="#i-back" /></svg></button><button class="arrow next" id="nextPlace" data-t-label="nextPlace"><svg class="ic"><use href="#i-next" /></svg></button><div class="coach" id="coach" hidden></div><div class="draghint" id="dragHint" hidden><svg class="ic"><use href="#i-turn" /></svg><span data-t="dragHint"></span></div><button class="play" id="motion" aria-pressed="true" hidden><svg class="ic on"><use href="#i-pause" /></svg><svg class="ic off"><use href="#i-play" /></svg></button></div></div>
 
       <header class="top">
         <a class="mark" href="./" aria-label="Bookstage">
@@ -48,6 +50,11 @@
         <!-- In a scene: back to all places, its name, and Save. -->
         <h1 class="where"><span id="where"></span><small id="whereCount"></small></h1>
         <div class="topright">
+          <!-- Save: one control. The button saves what it says; the arrow opens music, size and file type. -->
+          <div class="savegroup">
+            <button class="cta" id="saveMain"><svg class="ic"><use href="#i-download" /></svg><span data-t="savePicture"></span></button>
+            <button id="saveBtn" aria-expanded="false" aria-controls="saveBox" data-t-label="moreOptions" data-t-title="moreOptions"><svg class="ic"><use href="#i-chevron" /></svg></button>
+          </div>
           <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
         </div>
       </header>
@@ -140,7 +147,8 @@
             </div>
             <div id="sceneOptions"></div>
             <div id="placeLook" hidden>
-              <label class="field"><span data-t="turnPlace"></span><input id="turn" type="range" min="-180" max="180" step="1" /></label>
+              <!-- Turning is done by dragging the picture; the slider stays for the code that reads it. -->
+              <label class="field" hidden><span data-t="turnPlace"></span><input id="turn" type="range" min="-180" max="180" step="1" /></label>
               <label class="field"><span data-t="focus"></span><input id="blur" type="range" min="0" max="0.3" step="0.005" /></label>
               <label class="field"><span data-t="brightness"></span><input id="bright" type="range" min="0.5" max="1.6" step="0.01" /></label>
               <p class="help" id="standInNote" data-t="standIn" hidden></p>
@@ -151,8 +159,8 @@
 
           <section class="pane" data-pane="cover" hidden>
             <h3 class="sec" data-t="tabCover"></h3>
-            <button class="cta wide useCover" data-t="useMyCover"></button>
-            <div class="slot" data-slot="front"><span data-t="front"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
+            <!-- One quiet row: the cover as it is, and one way to change it. -->
+            <div class="slot coverrow" data-slot="front"><canvas id="coverThumbPanel" width="56" height="80" aria-hidden="true"></canvas><span data-t="front"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
             <details>
               <summary data-t="moreArtwork"></summary>
               <div class="slot" data-slot="spine"><span data-t="spine"></span><i class="state"></i><button class="small" data-act="choose"></button><button class="small x" data-act="clear" data-t-label="remove" hidden>×</button></div>
@@ -204,10 +212,6 @@
             </div>
           </section>
 
-        </div>
-        <div class="pfoot">
-          <button class="cta" id="saveMain"><svg class="ic"><use href="#i-download" /></svg><span data-t="savePicture"></span></button>
-          <button class="round-btn" id="saveBtn" aria-expanded="false" aria-controls="saveBox" data-t-label="moreOptions" data-t-title="moreOptions"><svg class="ic"><use href="#i-tune" /></svg></button>
         </div>
       </aside>
 
