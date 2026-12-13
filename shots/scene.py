@@ -28,6 +28,10 @@ SCALE = int(args[1]) if len(args) > 1 else 100
 LAYERS = len(args) > 2 and args[2] == "layers"
 # PASSES=shade renders only the shading map, to redo it without the rest.
 ONLY_SHADE = os.environ.get("PASSES") == "shade"
+# TURN=<degrees>: the camera walks this far round the book (standing view),
+# for the views the browser turns between. Grass is planted all round.
+TURN = os.environ.get("TURN")
+TURN = int(TURN) if TURN not in (None, "") else None
 OUT = os.path.join(HERE, "out")
 ART = os.path.join(HERE, "art")
 rng = random.Random(7)
@@ -237,7 +241,13 @@ gap = 0.05  # clumps this close to the book would push blades through it
 near = field(4600, (-1.3, 1.3), (-1.3, 1.6), lambda p: footprint_distance(p) > gap)
 far = field(9000, (-5, 5), (1.6, 10.0), lambda p: np.ones(len(p), bool))
 front = field(700, (-1.6, 1.6), (-2.6, -1.3), lambda p: np.ones(len(p), bool))
-scatter("lawn", np.vstack([near, far, front]), turf, LAWN, 0.05)
+around = []
+if TURN is not None:
+    # Everywhere the turning camera can look that the fixed views never see.
+    inside = lambda p: (np.abs(p[:, 0]) < 1.3) & (p[:, 1] > -1.3) & (p[:, 1] < 1.6)
+    seen = lambda p: ((np.abs(p[:, 0]) < 5) & (p[:, 1] >= 1.6)) | ((np.abs(p[:, 0]) < 1.6) & (p[:, 1] > -2.6) & (p[:, 1] < -1.3))
+    around = [field(30000, (-9, 9), (-8, 10), lambda p: ~inside(p) & ~seen(p))]
+scatter("lawn", np.vstack([near, far, front, *around]), turf, LAWN, 0.05)
 # Small tufts fill right up to the book's edge and lean over it.
 ring = field(40000, (-0.4, 0.4), (-0.4, 0.4), lambda p: (footprint_distance(p) > 0.004) & (footprint_distance(p) < gap + 0.03))
 scatter("edge", ring[:900], fine, (0.5, 0.8), 0.18)
@@ -370,6 +380,9 @@ VIEWS = {
     "standing": (Vector((0.14, -0.95, 0.3)), centre + Vector((0, 0, 0.0)), 85, 2.4),
 }
 pos, look, lens, fstop = VIEWS[SHOT]
+if TURN is not None:
+    from mathutils import Matrix
+    pos = centre + Matrix.Rotation(math.radians(TURN), 3, "Z") @ (pos - centre)
 cam.location = pos
 cam.rotation_euler = (look - pos).to_track_quat("-Z", "Y").to_euler()
 cam.data.lens = lens
@@ -414,7 +427,7 @@ def render(name, fmt="JPEG", alpha=False, samples=None):
 
 
 SAMPLES = scene.cycles.samples
-NAME = f"grass-{SHOT}"
+NAME = f"grass-{SHOT}" if TURN is None else f"grass-turn-{'m' if TURN < 0 else 'p'}{abs(TURN)}"
 
 # 1. The finished photograph, with the sample book in it. This is the
 #    picture that was approved, and the target the browser has to match.
