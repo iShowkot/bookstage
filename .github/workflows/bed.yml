@@ -1,0 +1,54 @@
+name: Bed shots
+# Builds and renders the composed photographic scenes with Blender, then
+# stores the pictures on the `shots-renders` branch for review.
+on:
+  push:
+    branches: [shots]
+    paths: ['shots/bed.py', '.github/workflows/bed.yml']
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Render size, percent
+        default: '100'
+permissions:
+  contents: write
+concurrency:
+  group: bed
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: [close, above]
+    env:
+      SHOT: ${{ matrix.shot }}
+      SCALE: ${{ github.event.inputs.scale || '100' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 libegl1
+      - run: pip install -q bpy
+      - uses: actions/cache@v4
+        with:
+          path: shots/cache
+          key: shots-assets-v1
+      - run: (cd shots && python bed.py -- "$SHOT" "$SCALE") 2>&1 | tee shots/out.log
+      - name: Store the pictures
+        if: always()
+        run: |
+          grep -E "SHOT|Error|Traceback|rror:" shots/out.log | tail -200 > "shots/out/log-bed-${SHOT}.txt" || true
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          for try in 1 2 3 4 5; do
+            rm -rf /tmp/renders
+            git clone -q --depth 1 -b shots-renders "$url" /tmp/renders || { mkdir -p /tmp/renders && git -C /tmp/renders init -q -b shots-renders; }
+            cp -r shots/out/. /tmp/renders/
+            cd /tmp/renders
+            git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+            git add -A && git commit -q -m "Bed ${SHOT} from ${GITHUB_SHA::7}" || true
+            if git push -q "$url" shots-renders; then break; fi
+            cd - >/dev/null; sleep $((try * 7))
+          done
