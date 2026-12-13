@@ -246,7 +246,6 @@ function initControls() {
   document.addEventListener('pointerdown', (e) => {
     if (!$('#saveBox').hidden && !$('#saveBox').contains(e.target) && !$('#saveBtn').contains(e.target) && e.target.id !== 'scrim') openSave(false);
   });
-  $('#back').addEventListener('click', showGallery);
   $('#closeAll').addEventListener('click', () => openScene(currentPlace || sequence()[0]));
   $('#prevPlace').addEventListener('click', () => step(-1));
   $('#nextPlace').addEventListener('click', () => step(1));
@@ -1101,12 +1100,6 @@ function buildStrip() {
     b.addEventListener('click', () => (id === 'yours' && !backdrop ? pickBackdrop() : openScene(id)));
     strip.append(b);
   }
-  const all = document.createElement('button');
-  all.className = 'all';
-  all.innerHTML = '<svg class="ic"><use href="#i-grid" /></svg>';
-  all.append(t('all'));
-  all.addEventListener('click', showGallery);
-  strip.append(all);
   paintStrip();
 }
 const stripThumbs = {};

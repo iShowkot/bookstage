@@ -180,10 +180,8 @@ body[data-mode="hero"][data-shot] .top { background: none; }
 /* ---------- top bar in a scene: back, where you are, Save ---------- */
 .back, .where, .topright .save { display: none; }
 .topright { display: flex; align-items: center; gap: 6px; }
-body[data-mode="scene"] .mark { display: none; }
 .round-btn { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--raise); color: var(--text); }
 .round-btn:hover { background: var(--hover); }
-body[data-mode="scene"] .back { display: grid; }
 body[data-mode="scene"] .where {
   display: flex; flex-direction: column; align-items: center; position: absolute; left: 50%; transform: translateX(-50%); margin: 0;
   font-size: 16px; font-weight: 600; line-height: 1.2; white-space: nowrap; max-width: 46vw; pointer-events: none;
@@ -490,3 +488,8 @@ body[data-mode="scene"] .card { height: auto; max-height: min(230px, 30dvh); }
 .strip button { width: 34px; height: 34px; }
 .strip .all { height: 34px; font-size: 13px; padding: 0 12px 0 10px; }
 .strip button[aria-current="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px #fff; }
+
+/* On a phone in a place, the top bar is just where you are and Save. */
+@media (max-width: 520px) {
+  body[data-mode="scene"] .mark { display: none; }
+}
