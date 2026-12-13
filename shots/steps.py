@@ -16,15 +16,18 @@ import sys
 
 import bpy
 import bmesh
+import numpy as np
 from mathutils import Euler, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import assets  # noqa: E402
+import sky as skylight  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 SHOT = args[0] if args else "standing"
 SCALE = int(args[1]) if len(args) > 1 else 100
+LAYERS = len(args) > 2 and args[2] == "layers"
 OUT = os.path.join(HERE, "out")
 ART = os.path.join(HERE, "art")
 rng = random.Random(11)
@@ -473,13 +476,14 @@ scene.world = world
 world.use_nodes = True
 wn = world.node_tree
 bg = wn.nodes["Background"]
+SKY_TURN = 140
 SKY, sky_path = first_hdri(["autumn_forest_04", "autumn_park", "forest_slope", "kloofendal_48d_partly_cloudy_puresky", "rooitou_park"])
 if sky_path:
     env = wn.nodes.new("ShaderNodeTexEnvironment")
     env.image = bpy.data.images.load(sky_path)
     mapping = wn.nodes.new("ShaderNodeMapping")
     coord = wn.nodes.new("ShaderNodeTexCoord")
-    mapping.inputs["Rotation"].default_value = (0, 0, math.radians(140))
+    mapping.inputs["Rotation"].default_value = (0, 0, math.radians(SKY_TURN))
     wn.links.new(coord.outputs["Generated"], mapping.inputs[0])
     wn.links.new(mapping.outputs[0], env.inputs[0])
     wn.links.new(env.outputs[0], bg.inputs[0])
@@ -531,8 +535,163 @@ except Exception as e:  # noqa: BLE001
     log("look not set:", e)
 scene.view_settings.exposure = 0.7
 os.makedirs(OUT, exist_ok=True)
-scene.render.image_settings.file_format = "JPEG"
-scene.render.image_settings.quality = 92
-scene.render.filepath = os.path.join(OUT, f"steps-{SHOT}.jpg")
-bpy.ops.render.render(write_still=True)
-log("rendered", f"steps-{SHOT}.jpg")
+scene.cycles.transparent_max_bounces = 24
+EXPOSURE = scene.view_settings.exposure
+SAMPLES = scene.cycles.samples
+NAME = f"steps-{SHOT}"
+
+
+def render(name, fmt="JPEG", alpha=False, samples=None):
+    img = scene.render.image_settings
+    img.file_format = fmt
+    img.color_mode = "RGBA" if alpha else "RGB"
+    if fmt == "OPEN_EXR":
+        img.color_depth = "16"
+    else:
+        img.quality = 92
+    scene.cycles.samples = samples or SAMPLES
+    scene.render.filepath = os.path.join(OUT, name)
+    bpy.ops.render.render(write_still=True)
+    log("rendered", name)
+
+
+# 1. The finished photograph, with the sample book in it.
+render(f"{NAME}.jpg")
+
+if LAYERS:
+    import json
+
+    book = hero
+    # The largest book we expect, standing where the sample book stands.
+    SW, SH = 0.16, 0.235
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts:
+        v.co.x *= SW
+        v.co.y *= SH
+        v.co.z *= BT
+    slab_mesh = bpy.data.meshes.new("slab")
+    bm.to_mesh(slab_mesh)
+    bm.free()
+    white = bpy.data.materials.new("white")
+    white.use_nodes = True
+    wb = white.node_tree.nodes["Principled BSDF"]
+    wb.inputs["Base Color"].default_value = (0.8, 0.8, 0.8, 1)
+    wb.inputs["Roughness"].default_value = 1
+    if "Specular IOR Level" in wb.inputs:
+        wb.inputs["Specular IOR Level"].default_value = 0
+    slab_mesh.materials.append(white)
+    slab = bpy.data.objects.new("slab", slab_mesh)
+    col.objects.link(slab)
+    slab.rotation_euler = book.rotation_euler
+    # Standing, the two share a bottom edge.
+    slab.location = book.matrix_world @ Vector((0, (SH - BH) / 2, 0))
+    bpy.context.view_layer.update()
+    for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission"):
+        setattr(slab, flag, False)
+
+    # The film response as a lookup cube (see scene.py).
+    FILM, FILM_LOW, FILM_STOPS = 32, -10.0, 16.0
+    g = np.linspace(0, 1, FILM, dtype=np.float32)
+    lin = 0.18 * 2.0 ** (FILM_LOW + g * FILM_STOPS)
+    lin[0] = 0.0
+    cube = np.ones((FILM, FILM * FILM, 4), dtype=np.float32)
+    cube[..., 0] = np.tile(lin, FILM)[None, :]
+    cube[..., 1] = lin[:, None]
+    cube[..., 2] = np.repeat(lin, FILM)[None, :]
+    film = bpy.data.images.new("film", FILM * FILM, FILM, alpha=False, float_buffer=True)
+    film.pixels.foreach_set(cube.ravel())
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.render.image_settings.color_depth = "8"
+    film.save_render(os.path.join(OUT, f"{NAME}-film.png"), scene=scene)
+
+    # A small copy of the sky, with its sun described separately.
+    sky_sun = None
+    try:
+        small = bpy.data.images.load(sky_path).copy()
+        small.scale(256, 128)
+        px = np.empty(256 * 128 * 4, dtype=np.float32)
+        small.pixels.foreach_get(px)
+        px = px.reshape(128, 256, 4)
+        direction, energy = skylight.split_sun(px, SKY_TURN)
+        if direction:
+            sky_sun = {"direction": direction, "irradiance": [e * bg.inputs[1].default_value for e in energy]}
+        small.pixels.foreach_set(px.ravel())
+        small.filepath_raw = os.path.join(OUT, f"{NAME}-sky.hdr")
+        small.file_format = "HDR"
+        small.save()
+    except Exception as e:  # noqa: BLE001
+        log("sky not written:", str(e)[:80])
+
+    # 2. The place without the book, still wearing its shadow.
+    book.visible_camera = False
+    slab.hide_render = True
+    render(f"{NAME}-plate.jpg")
+
+    # 3. Everything that can come in front of a book, with a book-shaped hole.
+    slab.hide_render = False
+    slab.is_holdout = True
+    render(f"{NAME}-front.webp", "WEBP", alpha=True)
+
+    # 4. How the place shades the book: the plain book lit with and without
+    #    its surroundings; the ratio is the shading.
+    slab.hide_render = True
+    book.visible_camera = True
+    printed = list(book.data.materials)
+    for i in range(len(printed)):
+        book.data.materials[i] = white
+    others = [o for o in col.objects if o not in (slab, cam, sun, book)]
+    for o in others:
+        o.visible_camera = False
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    render(f"{NAME}-lit.exr", "OPEN_EXR")
+    for o in others:
+        o.hide_render = True
+    render(f"{NAME}-bare.exr", "OPEN_EXR", samples=24)
+
+    def pixels(name):
+        im = bpy.data.images.load(os.path.join(OUT, name))
+        w, h = im.size
+        a = np.empty(w * h * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        return a.reshape(h, w, 4), im
+
+    lit, _ = pixels(f"{NAME}-lit.exr")
+    bare, im = pixels(f"{NAME}-bare.exr")
+    ratio = np.ones_like(lit)
+    on = bare[..., :3].max(axis=2) > 1e-3
+    ratio[on, :3] = np.clip(lit[on, :3] / np.maximum(bare[on, :3], 1e-3), 0, 1.6)
+    ratio[..., :3] = np.clip(ratio[..., :3] * 0.5, 0, 1) ** (1 / 2.2)
+    out = bpy.data.images.new("shade", im.size[0], im.size[1], alpha=False)
+    out.colorspace_settings.name = "Non-Color"
+    out.pixels.foreach_set(ratio.ravel())
+    out.filepath_raw = os.path.join(OUT, f"{NAME}-shade.png")
+    out.file_format = "PNG"
+    out.save()
+    for f in (f"{NAME}-lit.exr", f"{NAME}-bare.exr"):
+        os.remove(os.path.join(OUT, f))
+
+    # 5. Where the browser stands its own book.
+    def rows(m):
+        return [list(r) for r in m]
+
+    sun_dir = sun.matrix_world.to_quaternion() @ Vector((0, 0, 1))
+    json.dump(
+        {
+            "size": [scene.render.resolution_x, scene.render.resolution_y],
+            "camera": {"matrix": rows(cam.matrix_world), "fovY": math.degrees(2 * math.atan(cam.data.sensor_width / 2 / cam.data.lens * min(1, scene.render.resolution_y / scene.render.resolution_x)))},
+            "book": {"matrix": rows(book.matrix_world), "size": [BW, BH, BT], "pose": "standing"},
+            "slab": {"matrix": rows(slab.matrix_world), "size": [SW, SH, BT]},
+            "sun": {"direction": list(sun_dir), "colour": list(sun.data.color), "energy": sun.data.energy},
+            "sky": {"asset": SKY, "turn": SKY_TURN, "strength": bg.inputs[1].default_value, "sun": sky_sun},
+            "film": {"size": FILM, "low": FILM_LOW, "stops": FILM_STOPS},
+            "dof": {"focus": cam.data.dof.focus_distance, "fstop": cam.data.dof.aperture_fstop, "lens": cam.data.lens, "sensor": cam.data.sensor_width},
+            # Falling leaves settle on the step the book stands on.
+            "grass": {"top": treads[HERO_STEP][1] + 0.01},
+        },
+        open(os.path.join(OUT, f"{NAME}.json"), "w"),
+        indent=1,
+    )
+    log("layers written")
