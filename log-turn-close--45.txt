@@ -1,0 +1,18 @@
+SHOT grass_medium_01 loaded 8 parts
+SHOT grass_medium_01 loaded 6 parts
+SHOT grass_bermuda_01 loaded 12 parts
+SHOT dandelion_01 loaded 3 parts
+SHOT celandine_01 loaded 5 parts
+SHOT lawn 35413 placed
+SHOT edge 900 placed
+SHOT fill 8903 placed
+SHOT stalks 159 placed
+SHOT weeds 59 placed
+SHOT blooms 49 placed
+SHOT hdri loaded
+SHOT rendered grass-close-turn-m45.jpg
+SHOT rendered grass-close-turn-m45-plate.jpg
+SHOT rendered grass-close-turn-m45-front.webp
+SHOT rendered grass-close-turn-m45-lit.exr
+SHOT rendered grass-close-turn-m45-bare.exr
+SHOT layers written
