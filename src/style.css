@@ -493,3 +493,75 @@ body[data-mode="scene"] .card { height: auto; max-height: min(230px, 30dvh); }
 @media (max-width: 520px) {
   body[data-mode="scene"] .mark { display: none; }
 }
+
+/* ================= the editor: one place, one fixed panel ================= */
+/* The panel never changes size; its sections are always open in the same
+   order and scroll inside it. Save is pinned at its foot. */
+body[data-mode="scene"] .panel {
+  top: 56px; right: 0; bottom: 0; left: auto; transform: none; width: 360px; max-height: none;
+  display: flex; flex-direction: column; background: var(--solid); box-shadow: -1px 0 0 var(--line); border-radius: 0; animation: none;
+}
+body[data-mode="scene"] .box { inset: 64px 376px 16px 16px; }
+.pscroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 18px 12px; scrollbar-width: thin; }
+.pscroll .pane { padding: 14px 0 16px; border-bottom: 1px solid var(--line); }
+.pscroll .pane:last-child { border-bottom: 0; }
+h3.sec { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
+h3.sec b { color: var(--text); font-weight: 600; font-size: 13.5px; text-align: right; }
+.pfoot { flex: none; display: flex; gap: 8px; padding: 12px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--solid); }
+.pfoot .cta { flex: 1; margin: 0; }
+.pfoot .round-btn { width: 52px; height: 52px; flex: none; }
+.pfoot .round-btn[aria-expanded="true"] { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--text); }
+
+/* Place: a small grid of every place, the current one ringed. */
+.pscroll .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 2px; overflow: visible; }
+.pscroll .strip button { width: auto; height: auto; aspect-ratio: 4 / 5; border-radius: 10px; margin: 0 !important; transform: none; }
+.pscroll .strip button[aria-current="true"] { transform: none; box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px #fff; }
+.pscroll .strip button.add { background-size: 20px; }
+
+/* View: a full-width segmented control. */
+.sec-view .views { position: static; transform: none; display: flex; width: 100%; padding: 3px; border-radius: 14px; background: var(--raise); backdrop-filter: none; box-shadow: none; }
+.sec-view .views button { flex: 1; min-height: 40px; padding: 0 6px; border-radius: 11px; font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.sec-view .views .th { width: 20px; height: 20px; border-radius: 50%; background: #333 center / cover; flex: none; }
+
+/* Falling: one tile per effect, the same line icons throughout. */
+.pscroll .bubbles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.pscroll .bubbles button { gap: 6px; font-size: 11.5px; padding: 0; }
+.pscroll .bubbles .bub { width: 100%; height: 44px; border-radius: 12px; }
+.pscroll .bubbles .bub .ic { width: 20px; height: 20px; }
+#effectControls { display: block; margin-top: 12px; }
+
+/* Sliders: label beside a thick rounded track that fills as you go. */
+.pscroll .field:has(input[type="range"]), .savebox .field:has(input[type="range"]) {
+  display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 12px; margin-top: 10px;
+}
+.pscroll .field:has(input[type="range"]) > span { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.25; }
+.pscroll .row2 { display: block; }
+input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(to right, #c9ccd1 var(--p, 50%), var(--raise) var(--p, 50%));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+input[type="range"]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 4px; height: 20px; border-radius: 2px; background: #fff;
+  box-shadow: 0 0 0 2px var(--solid);
+}
+input[type="range"]::-moz-range-thumb { width: 4px; height: 20px; border: 0; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--solid); }
+input[type="range"]::-moz-range-track { background: transparent; }
+input[type="range"]:disabled { opacity: 0.4; cursor: default; }
+
+/* No arrows or hints on the picture: the place grid is the way around. */
+body[data-mode="scene"] :is(.arrow, .coach) { display: none !important; }
+
+/* The save options sit just above the pinned Save. */
+@media (min-width: 900px) {
+  .savebox { top: auto; bottom: 84px; right: 16px; width: 328px; }
+}
+
+/* Phones: the picture above, the same panel below, a fixed share of the screen. */
+@media (max-width: 899px) {
+  body[data-mode="scene"] .panel { top: auto; left: 0; right: 0; width: auto; height: 48dvh; border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: 0 -1px 0 var(--line); }
+  body[data-mode="scene"] .box { inset: 60px 10px calc(48dvh + 10px) 10px; }
+  .pscroll { padding: 2px 16px 10px; }
+  .pscroll .strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+}

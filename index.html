@@ -48,7 +48,6 @@
         <!-- In a scene: back to all places, its name, and Save. -->
         <h1 class="where"><span id="where"></span><small id="whereCount"></small></h1>
         <div class="topright">
-          <button class="save" id="saveBtn" aria-expanded="false" aria-controls="saveBox"><svg class="ic"><use href="#i-download" /></svg><span data-t="save"></span></button>
           <a class="round" href="https://github.com/iShowkot/bookstage" target="_blank" rel="noopener" data-t-label="source" data-t-title="source"><svg class="ic"><use href="#i-code" /></svg></a>
         </div>
       </header>
@@ -80,13 +79,18 @@
       </section>
 
       <!-- In a scene: one panel, the same tabs wherever they apply. -->
+      <!-- The editor's panel: a fixed size, the same sections in the same
+           order, always open; it scrolls inside itself. Save is pinned at its
+           foot. Picking a place changes the picture and the values, never the
+           layout. -->
       <aside class="panel" id="panel" hidden>
-        <!-- Every place, small: the current one ringed. Tap to jump; the full grid behind "All". -->
-        <!-- The view of this place: a labelled row under the picture, where
-             controls are expected, not floating on the photo where it reads as
-             part of the picture. -->
-        <div class="viewrow">
-          <span class="viewlabel" data-t="viewLabel"></span>
+        <div class="pscroll">
+          <section class="pane sec-place">
+            <h3 class="sec"><span data-t="placeLabel"></span><b id="placeName"></b></h3>
+            <nav class="strip" id="strip" data-t-label="placeLabel"></nav>
+          </section>
+          <section class="pane sec-view">
+            <h3 class="sec" data-t="viewLabel"></h3>
         <div class="views" id="angles" role="group" data-group="angle" data-t-label="angle" hidden></div>
 
         <div class="views" id="views" role="group" data-t-label="view">
@@ -95,18 +99,10 @@
           <button data-view="spine" data-t="viewSpine"></button>
           <button data-view="back" data-t="viewBack"></button>
         </div>
-        </div>
-        <nav class="strip" id="strip" data-t-label="allPlaces"></nav>
-        <div class="card">
-        <div class="tabs" role="tablist" id="tabs">
-          <button role="tab" data-tab="falling" aria-selected="false"><span data-t="tabFalling"></span></button>
-          <button role="tab" data-tab="place" aria-selected="false"><span data-t="tabMove"></span></button>
-          <button role="tab" data-tab="scene" aria-selected="false"><span data-t="tabScene"></span></button>
-          <button role="tab" data-tab="cover" aria-selected="false"><span data-t="tabCover"></span></button>
-          <button role="tab" data-tab="book" aria-selected="false"><span data-t="tabBook"></span></button>
-        </div>
-        <div class="panes">
-          <div class="pane" data-pane="falling" role="tabpanel" hidden>
+        
+          </section>
+          <section class="pane" data-pane="falling" hidden>
+            <h3 class="sec" data-t="tabFalling"></h3>
             <div class="bubbles" role="group" data-group="effect" data-t-label="tabFalling">
               <button data-value="petals"><span class="bub"><svg class="ic"><use href="#i-petal" /></svg></span><span data-t="effectPetals"></span></button>
               <button data-value="leaves"><span class="bub"><svg class="ic"><use href="#i-leaf" /></svg></span><span data-t="effectLeaves"></span></button>
@@ -119,9 +115,10 @@
               <label class="field"><span data-t="effectAmount"></span><input id="amount" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
               <label class="field"><span data-t="effectWind"></span><input id="wind" type="range" min="-1" max="1" step="0.05" value="0" /></label>
             </div>
-          </div>
+          </section>
 
-          <div class="pane" data-pane="place" role="tabpanel" hidden>
+          <section class="pane" data-pane="place" hidden>
+            <h3 class="sec" data-t="tabMove"></h3>
             <p class="help" data-t="placeHelp"></p>
             <div class="row2">
               <label class="field"><span data-t="placeSize"></span><input id="place-size" type="range" min="0.12" max="0.9" step="0.01" /></label>
@@ -130,9 +127,10 @@
               <label class="field"><span data-t="placeShadow"></span><input id="place-shadow" type="range" min="0" max="1" step="0.05" /></label>
             </div>
             <button class="chip-btn" id="changePhoto"><svg class="ic"><use href="#i-image" /></svg><span data-t="changePhoto"></span></button>
-          </div>
+          </section>
 
-          <div class="pane" data-pane="scene" role="tabpanel" hidden>
+          <section class="pane" data-pane="scene" hidden>
+            <h3 class="sec" data-t="tabScene"></h3>
             <div id="poseBlock">
               <h3 data-t="pose"></h3>
               <div class="seg" data-group="pose">
@@ -149,9 +147,10 @@
             </div>
             <label class="field" id="lightField"><span data-t="light"></span><input id="light" type="range" min="-180" max="180" step="1" /></label>
             <label class="check"><input id="shadow" type="checkbox" checked /><span data-t="shadow"></span></label>
-          </div>
+          </section>
 
-          <div class="pane" data-pane="cover" role="tabpanel" hidden>
+          <section class="pane" data-pane="cover" hidden>
+            <h3 class="sec" data-t="tabCover"></h3>
             <button class="cta wide useCover" data-t="useMyCover"></button>
             <div class="slot" data-slot="front"><span data-t="front"></span><i class="state"></i><button class="small" data-act="choose"></button></div>
             <details>
@@ -169,9 +168,10 @@
               </div>
               <p class="help warn" id="thin" data-t="spineTooThin" hidden></p>
             </div>
-          </div>
+          </section>
 
-          <div class="pane" data-pane="book" role="tabpanel" hidden>
+          <section class="pane" data-pane="book" hidden>
+            <h3 class="sec" data-t="tabBook"></h3>
             <div class="row2">
               <div class="field"><span data-t="format"></span>
                 <div class="seg" data-group="format">
@@ -202,8 +202,12 @@
                 <button data-value="soft" data-t="softTouch"></button>
               </div>
             </div>
-          </div>
+          </section>
+
         </div>
+        <div class="pfoot">
+          <button class="cta" id="saveMain"><svg class="ic"><use href="#i-download" /></svg><span data-t="savePicture"></span></button>
+          <button class="round-btn" id="saveBtn" aria-expanded="false" aria-controls="saveBox" data-t-label="moreOptions" data-t-title="moreOptions"><svg class="ic"><use href="#i-tune" /></svg></button>
         </div>
       </aside>
 

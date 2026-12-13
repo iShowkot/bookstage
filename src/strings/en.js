@@ -49,6 +49,7 @@ export default {
   playPetals: 'Play the effect',
   angle: 'Angle',
   viewLabel: 'View',
+  placeLabel: 'Place',
   angleStanding: 'Standing',
   angleClose: 'Close',
   angleAbove: 'From above',

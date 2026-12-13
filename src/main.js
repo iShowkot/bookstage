@@ -230,16 +230,10 @@ const clamp = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.min(hi, Math.m
 
 function initControls() {
   // The panel's tabs; Save; back to all places.
-  $$('#tabs button').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
-  $('#tabs').addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const tabs = $$('#tabs button').filter((b) => !b.hidden);
-    const i = tabs.indexOf(document.activeElement);
-    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-    if (!next) return;
-    next.focus();
-    openTab(next.dataset.tab);
-  });
+  // Save, pinned at the foot of the panel: what you get is on the button.
+  $('#saveMain').addEventListener('click', () => download(!$('#videoBlock').hidden));
+  // Every slider shows how far along it is (see paintRanges).
+  document.addEventListener('input', (e) => e.target.matches?.('input[type="range"]') && paintRange(e.target));
   $('#saveBtn').addEventListener('click', () => openSave($('#saveBox').hidden));
   $('#scrim').addEventListener('click', () => openSave(false));
   addEventListener('keydown', (e) => e.key === 'Escape' && openSave(false));
@@ -593,6 +587,7 @@ function describeSize() {
   $('#musicBlock').hidden = !video || !musicTracks.length;
   if (!video) preview(null);
   $('#saveVideo span').textContent = t('saveVideo');
+  $('#saveMain span').textContent = t(video ? 'saveVideo' : 'savePicture');
   $('#download span').textContent = t('savePicture');
   // With a video on offer it leads; the picture is the second choice.
   $('#download').classList.toggle('second', video);
@@ -748,7 +743,8 @@ function fillSizes() {
 }
 
 async function download(video = false) {
-  const btn = video ? $('#saveVideo') : $('#download');
+  // Started from the pinned button, it shows the progress itself.
+  const btn = $('#saveBox').hidden ? $('#saveMain') : video ? $('#saveVideo') : $('#download');
   const label = $('span', btn);
   btn.disabled = true;
   label.textContent = t('rendering');
@@ -1121,6 +1117,7 @@ function paintStrip() {
   $('#prevPlace').disabled = i <= 0;
   $('#nextPlace').disabled = i < 0 || i >= seq.length - 1;
   $('#whereCount').textContent = i >= 0 ? t('placeCount', { i: i + 1, n: seq.length }) : '';
+  $('#placeName').textContent = currentPlace ? labelFor(currentPlace) : '';
 }
 function step(d) {
   const seq = sequence();
@@ -1208,15 +1205,23 @@ function paintWhere() {
 // same order, so a tab is always in the same place.
 const tabsFor = (space) => (space === '3d' ? ['scene', 'cover', 'book'] : space === 'yours' ? ['falling', 'place', 'cover', 'book'] : ['falling', 'cover', 'book']);
 
-function openTab(name) {
+// The panel's sections: every one that applies to this place is open, in the
+// same order, always. (Kept as openTab for the callers.)
+function openTab() {
   const allowed = tabsFor(state.space);
-  if (!allowed.includes(name)) name = allowed[0];
-  $$('#tabs button').forEach((b) => {
-    b.hidden = !allowed.includes(b.dataset.tab);
-    b.setAttribute('aria-selected', String(b.dataset.tab === name));
-    b.tabIndex = b.dataset.tab === name ? 0 : -1;
-  });
-  $$('#panel .pane').forEach((p) => (p.hidden = p.dataset.pane !== name));
+  $$('#panel .pane[data-pane]').forEach((p) => (p.hidden = !allowed.includes(p.dataset.pane)));
+  $('#panel .sec-view').hidden = !$$('#panel .views').some((v) => !v.hidden);
+  paintRanges();
+}
+
+// A slider fills up to its value; the fill is drawn from --p.
+function paintRange(el) {
+  const min = +el.min || 0;
+  const max = +el.max || 100;
+  el.style.setProperty('--p', `${((+el.value - min) / (max - min || 1)) * 100}%`);
+}
+function paintRanges() {
+  $$('input[type="range"]').forEach(paintRange);
 }
 
 function openSave(open) {
@@ -1258,6 +1263,7 @@ function layout() {
   // never larger than needed, so they move smoothly on modest phones.
   const k = Math.min(devicePixelRatio || 1, 2, 1100 / Math.max(w, h));
   effectPx = [Math.round(w * k), Math.round(h * k)];
+  paintRanges();
   if (effects && hasEffect()) effects.render(...effectPx);
   // On the first screen the words sit over the lower part of the picture, so
   // the book is lifted clear of them.
