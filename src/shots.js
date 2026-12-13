@@ -206,9 +206,14 @@ export function shotRig(shot, book) {
 
 // Draw `book` (a group built by buildBook, with userData.dims) into the shot.
 // Returns a 2D canvas holding the finished picture.
-export function composeShot(shot, book, renderer, { debug } = {}) {
+// `scale` < 1 composes a smaller picture: the screen needs far less than the
+// file (and a phone's graphics memory thanks it); saving composes at 1.
+export function composeShot(shot, book, renderer, { debug, scale = 1 } = {}) {
   const { meta, plate, front } = shot;
-  const { scene, camera, copy, W, H } = shotRig(shot, book);
+  const rig = shotRig(shot, book);
+  const { scene, camera, copy } = rig;
+  const W = Math.max(2, Math.round(rig.W * scale));
+  const H = Math.max(2, Math.round(rig.H * scale));
   scene.add(copy);
   const sheen = [];
   copy.traverse((o) => {
@@ -254,12 +259,12 @@ export function composeShot(shot, book, renderer, { debug } = {}) {
   const bookLayer = layer(renderer.domElement);
   if (!debug) {
     gradeCanvas(bookLayer, renderer, { tone: true });
-    if (!shot.graded) {
+    if (!shot.graded || shot.graded.W !== W) {
       const p = layer(plate);
       gradeCanvas(p, renderer);
       const f = layer(front);
       gradeCanvas(f, renderer);
-      shot.graded = { plate: p, front: f };
+      shot.graded = { W, plate: p, front: f };
     }
   }
   const out = document.createElement('canvas');

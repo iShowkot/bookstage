@@ -592,7 +592,10 @@ export class Stage {
   }
 
   resize(cssW, cssH, quality = 1) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * quality;
+    // Phones with little memory draw at 1.5x: the difference is hard to see
+    // on a small screen, and it is less than two thirds of the work.
+    const cap = (navigator.deviceMemory || 8) <= 4 ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, cap) * quality;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(cssW, cssH, false);
     this.camera.aspect = cssW / cssH;

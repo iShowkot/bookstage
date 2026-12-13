@@ -595,13 +595,28 @@ function describeSize() {
   el.textContent = t('shotSize', { w: shotNow.plate.naturalWidth, h: shotNow.plate.naturalHeight });
 }
 
+// The picture on screen is composed at about the screen's size; a saved
+// picture or video is composed again at full size (fullBase).
+function screenScale(fullH) {
+  const px = Math.max(900, ($('#box').clientHeight || 800) * Math.min(devicePixelRatio || 1, 2));
+  return Math.min(1, px / fullH);
+}
+function fullBase() {
+  if (!shotNow) return shotBase;
+  if (shotBase && shotBase.height >= (shotNow.yours ? shotNow.plate.height : shotNow.plate.naturalHeight)) return shotBase;
+  return shotNow.yours
+    ? composeBackdrop(shotNow, stage.master, stage.renderer, state.place)
+    : composeShot(shotNow, stage.master, stage.renderer);
+}
+
 function paintShot({ quick = false } = {}) {
   if (!shotNow || !stage.master) return;
   if (shotNow.yours) {
-    // While dragging, a smaller picture keeps up with the finger.
-    const k = quick ? Math.min(1, 900 / Math.max(shotNow.plate.width, shotNow.plate.height)) : 1;
+    // While dragging, a smaller picture still keeps up with the finger.
+    const full = Math.max(shotNow.plate.width, shotNow.plate.height);
+    const k = quick ? Math.min(1, 700 / full) : screenScale(shotNow.plate.height);
     shotBase = composeBackdrop(shotNow, stage.master, stage.renderer, state.place, { scale: k });
-  } else shotBase = composeShot(shotNow, stage.master, stage.renderer);
+  } else shotBase = composeShot(shotNow, stage.master, stage.renderer, { scale: screenScale(shotNow.plate.naturalHeight) });
   const view = $('#shotCanvas');
   view.width = shotBase.width;
   view.height = shotBase.height;
@@ -758,11 +773,12 @@ async function download(video = false) {
     } else if (shotNow) {
       // A shot is saved exactly as it was photographed, at its own size,
       // with the petals where they are at this moment.
+      const base = fullBase();
       const picture = document.createElement('canvas');
-      picture.width = shotBase.width;
-      picture.height = shotBase.height;
+      picture.width = base.width;
+      picture.height = base.height;
       const ctx = picture.getContext('2d');
-      ctx.drawImage(shotBase, 0, 0);
+      ctx.drawImage(base, 0, 0);
       if (hasEffect()) {
         effects.render(picture.width, picture.height);
         ctx.drawImage(effects.canvas, 0, 0);
@@ -867,6 +883,7 @@ async function makeVideo(onProgress) {
     audio = await loadTrack(state.music).catch(() => undefined);
   }
   effects.reset();
+  const base = fullBase();
   let previous = 0;
   try {
     const out = await recordVideo({
@@ -879,7 +896,7 @@ async function makeVideo(onProgress) {
         effects.step(Math.max(0, seconds - previous));
         previous = seconds;
         effects.render(VW, VH);
-        ctx.drawImage(shotBase, 0, 0, VW, VH);
+        ctx.drawImage(base, 0, 0, VW, VH);
         ctx.drawImage(effects.canvas, 0, 0, VW, VH);
       },
     });

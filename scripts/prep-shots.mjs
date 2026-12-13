@@ -33,7 +33,9 @@ for (const id of names) {
   await copyFile(src('.json'), dst('.json'));
   await copyFile(src('-film.png'), dst('-film.png')); // a lookup table: must stay exact
   await copyFile(src('-sky.hdr'), dst('-sky.hdr'));
-  await copyFile(src('-front.webp'), dst('-front.webp'));
+  // The foreground layer (grass in front of the book) is mostly soft edges:
+  // recompressed it is a third of the size and looks the same.
+  await sharp(src('-front.webp')).webp({ quality: 78, alphaQuality: 80, effort: 6 }).toFile(dst('-front.webp'));
   await sharp(src('-plate.jpg')).webp({ quality: 86 }).toFile(dst('-plate.webp'));
   await sharp(src('-shade.png')).webp({ quality: 92 }).toFile(dst('-shade.webp'));
   await sharp(src('.jpg')).resize(128, 128, { fit: 'cover', position: 'attention' }).webp({ quality: 74 }).toFile(dst('-thumb.webp'));

@@ -309,3 +309,10 @@ sheet in a photo; the view buttons and frame sizes vanished).
 ## The editor (Dec 2026)
 - After several attempts (gallery, flipping with a strip, toolbar and tray, a feed), the layout is a classic editor: one place at a time in a large picture, and a panel that never changes size: fixed on the right on desktop, the lower half of the screen on phones. Its sections are always open, in the same order, and scroll inside the panel: Place (a small grid of every place), View, Falling (photos and own photo) or Scene (3D), Move book (own photo), Cover, Book. Sections that don't apply to a place are left out; nothing opens over the picture. Save is pinned at the foot of the panel and says what it will save (video when something is falling); a small button beside it opens music, size and file type.
 - One icon style for the effects (line icons, no emoji). Sliders are a thick rounded track that fills to its value, with a slim handle, labels on the left at a fixed width.
+
+## Phones (Dec 2026)
+- Goal: a free app on the stores, once it is good enough. Phones first.
+- Measured on the live site: about 0.7 MB to the first screen, under 40 KB to enter, about 0.6 MB per 3D place on a desktop (phones skip the 4K backdrop already).
+- A photo scene is composed at about screen size for viewing and again at full size only when a picture or video is saved: on a slowed phone-like setup 0.75 s instead of 2.5 s, a quarter of the pixels, far less graphics memory.
+- The grass foreground layers are recompressed at build (30-46% smaller, no visible change). Phones with 4 GB of memory or less draw the 3D stage at 1.5x instead of 2x.
+- Not yet measured on a real phone.
