@@ -1,0 +1,451 @@
+"""Composed shot 2: books on old stone garden steps, autumn leaves.
+
+The writer's book stands on a lower step; two plain cloth-bound books lie on
+the steps above it, out of focus. Built from Poly Haven scans and textures
+(CC0) where they can be fetched, plain stand-ins otherwise, and rendered with
+Cycles.
+Usage: python steps.py -- <shot> [scale] [layers]
+  shot   standing | wide
+  scale  render size as a percentage (default 100)
+For now this renders the finished picture only, for the look to be approved.
+"""
+import math
+import os
+import random
+import sys
+
+import bpy
+import bmesh
+from mathutils import Euler, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import assets  # noqa: E402
+
+args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+SHOT = args[0] if args else "standing"
+SCALE = int(args[1]) if len(args) > 1 else 100
+OUT = os.path.join(HERE, "out")
+ART = os.path.join(HERE, "art")
+rng = random.Random(11)
+
+# The sample paperback, in metres: 140 x 216 mm, 280 pages.
+BW, BH, BT = 0.1403, 0.216, 0.01838
+
+# The steps: rise and run of each, how wide, how many.
+RISE, RUN, WIDE, COUNT = 0.15, 0.36, 1.9, 6
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+col = scene.collection
+
+
+def log(*a):
+    print("SHOT", *a, flush=True)
+
+
+def first_texture(names, res="2k"):
+    """The first of these Poly Haven textures that can be fetched."""
+    for n in names:
+        try:
+            maps = assets.texture(n, res)
+            if maps:
+                log("texture", n, sorted(maps))
+                return maps
+        except Exception as e:  # noqa: BLE001
+            log("texture", n, "missing:", str(e)[:60])
+    return {}
+
+
+def first_hdri(names):
+    for n in names:
+        try:
+            path = assets.hdri(n, "4k")
+            log("hdri", n)
+            return n, path
+        except Exception as e:  # noqa: BLE001
+            log("hdri", n, "missing:", str(e)[:60])
+    return None, None
+
+
+# ---------- materials ----------
+
+def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85):
+    """A scanned surface, box-projected so blocks of any shape take it, with
+    optional moss gathering in hollows and on the tops."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    n, k = nt.nodes, nt.links.new
+    bsdf = n["Principled BSDF"]
+    coord = n.new("ShaderNodeTexCoord")
+    mapping = n.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (scale, scale, scale)
+    k(coord.outputs["Object"], mapping.inputs[0])
+
+    def image(key, non_color=False):
+        path = next((p for name_, p in maps.items() if key in name_.lower()), None)
+        if not path:
+            return None
+        t = n.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(path)
+        t.projection = "BOX"
+        t.projection_blend = 0.25
+        if non_color:
+            t.image.colorspace_settings.name = "Non-Color"
+        k(mapping.outputs[0], t.inputs[0])
+        return t
+
+    diff = image("diff") or image("col")
+    base = None
+    if diff:
+        mul = n.new("ShaderNodeMix")
+        mul.data_type = "RGBA"
+        mul.blend_type = "MULTIPLY"
+        mul.inputs["Factor"].default_value = 1
+        mul.inputs["B"].default_value = (*tint, 1)
+        k(diff.outputs["Color"], mul.inputs["A"])
+        base = mul.outputs["Result"]
+    else:
+        noise = n.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 18
+        ramp = n.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].color = (0.16, 0.15, 0.13, 1)
+        ramp.color_ramp.elements[1].color = (0.36, 0.34, 0.3, 1)
+        k(noise.outputs[0], ramp.inputs[0])
+        base = ramp.outputs[0]
+    if moss > 0:
+        # Moss where light does not reach (ambient occlusion) and on top faces.
+        ao = n.new("ShaderNodeAmbientOcclusion")
+        ao.inputs["Distance"].default_value = 0.06
+        geo = n.new("ShaderNodeNewGeometry")
+        sep = n.new("ShaderNodeSeparateXYZ")
+        k(geo.outputs["Normal"], sep.inputs[0])
+        noise = n.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 7
+        noise.inputs["Detail"].default_value = 8
+        k(mapping.outputs[0], noise.inputs[0])
+        inv = n.new("ShaderNodeMath")
+        inv.operation = "SUBTRACT"
+        inv.inputs[0].default_value = 1
+        k(ao.outputs["AO"], inv.inputs[1])
+        top = n.new("ShaderNodeMath")
+        top.operation = "MULTIPLY"
+        top.inputs[1].default_value = 0.35
+        k(sep.outputs["Z"], top.inputs[0])
+        add = n.new("ShaderNodeMath")
+        add.operation = "ADD"
+        k(inv.outputs[0], add.inputs[0])
+        k(top.outputs[0], add.inputs[1])
+        patchy = n.new("ShaderNodeMath")
+        patchy.operation = "MULTIPLY"
+        k(add.outputs[0], patchy.inputs[0])
+        k(noise.outputs["Fac"], patchy.inputs[1])
+        ramp = n.new("ShaderNodeMapRange")
+        ramp.inputs["From Min"].default_value = 0.28
+        ramp.inputs["From Max"].default_value = 0.5
+        ramp.inputs["To Max"].default_value = moss
+        k(patchy.outputs[0], ramp.inputs["Value"])
+        mossy = n.new("ShaderNodeMix")
+        mossy.data_type = "RGBA"
+        mossy.inputs["B"].default_value = (0.09, 0.14, 0.03, 1)
+        k(ramp.outputs["Result"], mossy.inputs["Factor"])
+        k(base, mossy.inputs["A"])
+        base = mossy.outputs["Result"]
+    k(base, bsdf.inputs["Base Color"])
+    r = image("rough", True)
+    if r:
+        k(r.outputs["Color"], bsdf.inputs["Roughness"])
+    else:
+        bsdf.inputs["Roughness"].default_value = rough
+    nrm = image("nor_gl", True) or image("normal", True)
+    if nrm:
+        nm = n.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 1.2
+        k(nrm.outputs["Color"], nm.inputs["Color"])
+        k(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+STONE = first_texture(["rock_wall_08", "stone_wall_04", "castle_wall_slates", "rough_block_wall", "rock_wall_02", "stone_wall", "cobblestone_floor_04"])
+GROUND = first_texture(["forest_leaves_02", "forest_leaves_04", "brown_mud_leaves_01", "forest_ground_04", "forest_floor"])
+stone_mat = scanned_material("stone", STONE, tint=(0.92, 0.9, 0.86), scale=1.6, moss=0.85)
+ground_mat = scanned_material("ground", GROUND, scale=0.7, rough=0.95)
+
+
+# ---------- the steps ----------
+
+def block(x, y, z, w, d, h, mat, wobble=0.012):
+    """One stone block with softened edges and a slight tilt."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, z))
+    ob = bpy.context.object
+    ob.scale = (w, d, h)
+    ob.rotation_euler = (rng.uniform(-wobble, wobble), rng.uniform(-wobble, wobble), rng.uniform(-wobble * 2, wobble * 2))
+    bpy.ops.object.transform_apply(scale=True)
+    bev = ob.modifiers.new("worn", "BEVEL")
+    bev.width = rng.uniform(0.008, 0.016)
+    bev.segments = 3
+    ob.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return ob
+
+
+treads = []  # (front edge y, top z) of each step
+for i in range(COUNT):
+    y0 = i * RUN
+    top = (i + 1) * RISE
+    # Two or three blocks across, each a little different.
+    edges = sorted([-WIDE / 2, WIDE / 2] + [rng.uniform(-0.35, 0.35) + c for c in ([0] if i % 2 else [-0.3, 0.32])])
+    for a, b in zip(edges, edges[1:]):
+        gap = 0.006
+        block((a + b) / 2, y0 + RUN / 2 + 0.02, top - RISE / 2 - 0.01, b - a - gap, RUN + 0.06, RISE + 0.02 + rng.uniform(-0.004, 0.004), stone_mat)
+    treads.append((y0, top))
+
+# Low walls of rough stone at both sides, and earth beyond.
+for side in (-1, 1):
+    for i in range(COUNT):
+        block(side * (WIDE / 2 + 0.22), i * RUN + RUN / 2, (i + 1) * RISE / 2 + 0.06, 0.4, RUN + 0.04, (i + 1) * RISE + 0.14, stone_mat, 0.02)
+bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
+ground = bpy.context.object
+ground.data.materials.append(ground_mat)
+# The top of the steps continues as a path into the trees.
+bpy.ops.mesh.primitive_plane_add(size=1, location=(0, COUNT * RUN + 6, COUNT * RISE))
+path_top = bpy.context.object
+path_top.scale = (WIDE + 6, 12, 1)
+path_top.data.materials.append(ground_mat)
+
+
+def tread_z(y):
+    i = max(0, min(COUNT - 1, int(y // RUN)))
+    return treads[i][1]
+
+
+# ---------- books ----------
+
+def image_material(name, path, rough=0.62):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(path)
+    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = rough
+    return m
+
+
+def cloth(name, colour):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*colour, 1)
+    b.inputs["Roughness"].default_value = 0.8
+    if "Sheen Weight" in b.inputs:
+        b.inputs["Sheen Weight"].default_value = 0.4
+    return m
+
+
+def make_book(name, w, h, t, mats):
+    """A box: mats = [front, back, spine, paper]. Local x across (spine at -x),
+    y up the cover, z out of the front."""
+    w, h, t = w / 2, h / 2, t / 2
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+
+    def quad(pts, mat):
+        f = bm.faces.new([bm.verts.new(p) for p in pts])
+        f.material_index = mat
+        for loop, c in zip(f.loops, [(0, 0), (1, 0), (1, 1), (0, 1)]):
+            loop[uv].uv = c
+
+    quad([(-w, -h, t), (w, -h, t), (w, h, t), (-w, h, t)], 0)
+    quad([(w, -h, -t), (-w, -h, -t), (-w, h, -t), (w, h, -t)], 1)
+    quad([(-w, -h, -t), (-w, -h, t), (-w, h, t), (-w, h, -t)], 2)
+    quad([(w, -h, t), (w, -h, -t), (w, h, -t), (w, h, t)], 3)
+    quad([(-w, h, t), (w, h, t), (w, h, -t), (-w, h, -t)], 3)
+    quad([(-w, -h, -t), (w, -h, -t), (w, -h, t), (-w, -h, t)], 3)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for m in mats:
+        mesh.materials.append(m)
+    ob = bpy.data.objects.new(name, mesh)
+    col.objects.link(ob)
+    bev = ob.modifiers.new("soft edge", "BEVEL")
+    bev.width = 0.0008
+    bev.segments = 2
+    return ob
+
+
+paper = image_material("paper", os.path.join(ART, "edge.png"), 0.9)
+hero = make_book("book", BW, BH, BT, [
+    image_material("front", os.path.join(ART, "front.png")),
+    image_material("back", os.path.join(ART, "back.png")),
+    image_material("spine", os.path.join(ART, "spine.png")),
+    paper,
+])
+# On the second step, standing, leaning back against the riser of the third,
+# turned a little to the camera.
+HERO_STEP = 1
+lean = math.radians(12)
+hero_y = treads[HERO_STEP + 1][0] - 0.03 - BH / 2 * math.sin(lean)
+hero.rotation_euler = Euler((math.radians(90) - lean, 0, math.radians(-14)), "XYZ")
+hero.location = (-0.12, hero_y, treads[HERO_STEP][1] + BH / 2 * math.cos(lean) + BT / 2 * math.sin(lean) + 0.002)
+
+# Two plain cloth-bound books on the step above, one lying across the other.
+red = cloth("cloth red", (0.25, 0.04, 0.035))
+olive = cloth("cloth olive", (0.12, 0.13, 0.05))
+b1 = make_book("cloth1", 0.15, 0.225, 0.032, [red, red, red, paper])
+b1.rotation_euler = Euler((0, 0, math.radians(97)), "XYZ")
+b1.location = (0.2, treads[HERO_STEP + 1][0] + RUN * 0.55, treads[HERO_STEP + 1][1] + 0.016)
+b2 = make_book("cloth2", 0.135, 0.205, 0.024, [olive, olive, olive, paper])
+b2.rotation_euler = Euler((0, 0, math.radians(71)), "XYZ")
+b2.location = (0.22, treads[HERO_STEP + 1][0] + RUN * 0.52, treads[HERO_STEP + 1][1] + 0.032 + 0.012)
+bpy.context.view_layer.update()
+
+keep_clear = [(hero.location.x, hero.location.y, 0.12), (b1.location.x, b1.location.y, 0.15)]
+
+
+def clear(x, y):
+    return all((x - cx) ** 2 + (y - cy) ** 2 > r * r for cx, cy, r in keep_clear)
+
+
+# ---------- fallen leaves ----------
+
+def leaf_mesh():
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=6, y_segments=10, size=0.5)
+    for v in bm.verts:
+        x, y = v.co.x * 2, v.co.y * 2  # -1..1, y from stem to tip
+        w = (1 - y * y) ** 0.75 * (0.9 - 0.25 * y) if abs(y) < 1 else 0
+        v.co.x = x * w * 0.018
+        v.co.y = y * 0.028
+        v.co.z = abs(x) * w * 0.005 + y * y * 0.006
+    me = bpy.data.meshes.new("leaf")
+    bm.to_mesh(me)
+    bm.free()
+    m = bpy.data.materials.new("leaf")
+    m.use_nodes = True
+    nt = m.node_tree
+    info = nt.nodes.new("ShaderNodeObjectInfo")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    els = ramp.color_ramp.elements
+    els[0].color = (0.32, 0.07, 0.02, 1)
+    els[1].color = (0.62, 0.36, 0.04, 1)
+    mid = els.new(0.45)
+    mid.color = (0.55, 0.16, 0.03, 1)
+    late = els.new(0.8)
+    late.color = (0.3, 0.2, 0.06, 1)
+    nt.links.new(info.outputs["Random"], ramp.inputs[0])
+    b = nt.nodes["Principled BSDF"]
+    nt.links.new(ramp.outputs[0], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.7
+    if "Subsurface Weight" in b.inputs:
+        b.inputs["Subsurface Weight"].default_value = 0.15
+    if "Transmission Weight" in b.inputs:
+        b.inputs["Transmission Weight"].default_value = 0.1
+    me.materials.append(m)
+    return me
+
+
+LEAF = leaf_mesh()
+
+
+def leaf(x, y, z, flat=True):
+    o = bpy.data.objects.new("leaf", LEAF)
+    o.location = (x, y, z)
+    tilt = 0.25 if flat else 1.2
+    o.rotation_euler = (rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt), rng.uniform(0, math.tau))
+    s = rng.uniform(0.7, 1.3)
+    o.scale = (s, s, s)
+    col.objects.link(o)
+
+
+# On the treads, gathered towards the walls and the back of each step.
+for (y0, top) in treads:
+    for _ in range(70):
+        edge = rng.random() < 0.6
+        x = rng.choice([-1, 1]) * rng.uniform(WIDE * 0.32, WIDE * 0.5) if edge else rng.uniform(-WIDE / 2, WIDE / 2)
+        y = y0 + RUN * (rng.betavariate(2.2, 1.2))
+        if clear(x, y):
+            leaf(x, y, top + rng.uniform(0.002, 0.012))
+# One resting on the cloth books, one against the foot of the hero book.
+leaf(b1.location.x - 0.04, b1.location.y + 0.03, b1.location.z + 0.045)
+leaf(hero.location.x + 0.11, hero.location.y - 0.06, treads[HERO_STEP][1] + 0.006)
+# On the ground and the path beyond.
+for _ in range(900):
+    x, y = rng.uniform(-4, 4), rng.uniform(-2.5, 12)
+    if -WIDE / 2 - 0.45 < x < WIDE / 2 + 0.45 and 0 < y < COUNT * RUN:
+        continue
+    z = COUNT * RISE if y > COUNT * RUN else 0
+    leaf(x, y, z + 0.004)
+
+# ---------- light ----------
+world = bpy.data.worlds.new("world")
+scene.world = world
+world.use_nodes = True
+wn = world.node_tree
+bg = wn.nodes["Background"]
+SKY, sky_path = first_hdri(["autumn_forest_04", "autumn_park", "forest_slope", "kloofendal_48d_partly_cloudy_puresky", "rooitou_park"])
+if sky_path:
+    env = wn.nodes.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(sky_path)
+    mapping = wn.nodes.new("ShaderNodeMapping")
+    coord = wn.nodes.new("ShaderNodeTexCoord")
+    mapping.inputs["Rotation"].default_value = (0, 0, math.radians(140))
+    wn.links.new(coord.outputs["Generated"], mapping.inputs[0])
+    wn.links.new(mapping.outputs[0], env.inputs[0])
+    wn.links.new(env.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = 1.1
+else:
+    bg.inputs[0].default_value = (0.5, 0.6, 0.75, 1)
+
+# Late afternoon: a low warm sun from the left, behind the camera's shoulder.
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+sun.data.energy = 3.6
+sun.data.color = (1, 0.82, 0.6)
+sun.data.angle = math.radians(1.5)
+sun.rotation_euler = (math.radians(62), 0, math.radians(-118))
+col.objects.link(sun)
+
+# ---------- camera ----------
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+col.objects.link(cam)
+scene.camera = cam
+centre = hero.matrix_world.translation.copy()
+VIEWS = {
+    # where the camera sits, what it looks at, lens (mm), aperture
+    "standing": (centre + Vector((0.3, -1.05, 0.3)), centre + Vector((0.06, 0.2, 0.03)), 70, 2.8),
+    "wide": (Vector((0.55, -1.6, 0.95)), centre + Vector((0.08, 0.35, 0.02)), 40, 4.0),
+}
+pos, look, lens, fstop = VIEWS[SHOT]
+cam.location = pos
+cam.rotation_euler = (look - pos).to_track_quat("-Z", "Y").to_euler()
+cam.data.lens = lens
+cam.data.sensor_width = 36
+cam.data.dof.use_dof = True
+cam.data.dof.focus_distance = (centre - pos).length
+cam.data.dof.aperture_fstop = fstop
+
+# ---------- render ----------
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 128 if SCALE >= 100 else (96 if SCALE >= 50 else 48)
+scene.cycles.use_adaptive_sampling = True
+scene.cycles.adaptive_threshold = 0.02
+scene.cycles.use_denoising = True
+scene.render.resolution_x = 1440
+scene.render.resolution_y = 1800
+scene.render.resolution_percentage = SCALE
+try:
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
+except Exception as e:  # noqa: BLE001
+    log("look not set:", e)
+scene.view_settings.exposure = 0.7
+os.makedirs(OUT, exist_ok=True)
+scene.render.image_settings.file_format = "JPEG"
+scene.render.image_settings.quality = 92
+scene.render.filepath = os.path.join(OUT, f"steps-{SHOT}.jpg")
+bpy.ops.render.render(write_still=True)
+log("rendered", f"steps-{SHOT}.jpg")
