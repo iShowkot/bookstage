@@ -513,7 +513,7 @@ h3.sec b { color: var(--text); font-weight: 600; font-size: 13.5px; text-align: 
 .pfoot .round-btn[aria-expanded="true"] { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--text); }
 
 /* Place: a small grid of every place, the current one ringed. */
-.pscroll .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 2px; overflow: visible; }
+.pscroll .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 58px)); justify-content: space-between; gap: 8px; padding: 2px; overflow: visible; }
 .pscroll .strip button { width: auto; height: auto; aspect-ratio: 4 / 5; border-radius: 10px; margin: 0 !important; transform: none; }
 .pscroll .strip button[aria-current="true"] { transform: none; box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px #fff; }
 .pscroll .strip button.add { background-size: 20px; }
@@ -563,5 +563,4 @@ body[data-mode="scene"] :is(.arrow, .coach) { display: none !important; }
   body[data-mode="scene"] .panel { top: auto; left: 0; right: 0; width: auto; height: 48dvh; border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: 0 -1px 0 var(--line); }
   body[data-mode="scene"] .box { inset: 60px 10px calc(48dvh + 10px) 10px; }
   .pscroll { padding: 2px 16px 10px; }
-  .pscroll .strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 }
