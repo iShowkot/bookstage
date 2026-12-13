@@ -1,12 +1,11 @@
 name: Grass turn
 # Renders the grass standing view from 13 angles round the book, 15 degrees
 # apart, for the browser to turn between. Stored on `shots-renders`.
+# Runs when shots/turn.txt changes; the file holds the render size in percent.
 on:
-  workflow_dispatch:
-    inputs:
-      scale:
-        description: Render size, percent
-        default: '100'
+  push:
+    branches: [shots]
+    paths: ['shots/turn.txt']
 permissions:
   contents: write
 concurrency:
@@ -23,7 +22,6 @@ jobs:
     env:
       SHOT: standing
       TURN: ${{ matrix.turn }}
-      SCALE: ${{ github.event.inputs.scale || '100' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,6 +32,7 @@ jobs:
         with:
           path: shots/cache
           key: shots-assets-v1
+      - run: echo "SCALE=$(tr -dc 0-9 < shots/turn.txt)" >> "$GITHUB_ENV"
       - run: bash shots/run.sh 2>&1 | tee shots/out.log
       - name: Store the pictures
         if: always()
