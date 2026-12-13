@@ -348,10 +348,10 @@ red = cloth("cloth red", (0.17, 0.035, 0.03))
 olive = cloth("cloth olive", (0.07, 0.085, 0.045))
 b1 = make_book("cloth1", 0.15, 0.225, 0.032, [red, red, red, paper])
 b1.rotation_euler = Euler((0, 0, math.radians(97)), "XYZ")
-b1.location = (0.2, treads[HERO_STEP + 1][0] + RUN * 0.55, treads[HERO_STEP + 1][1] + 0.016)
+b1.location = (-0.36, treads[HERO_STEP + 1][0] + RUN * 0.55, treads[HERO_STEP + 1][1] + 0.016)
 b2 = make_book("cloth2", 0.135, 0.205, 0.024, [olive, olive, olive, paper])
 b2.rotation_euler = Euler((0, 0, math.radians(71)), "XYZ")
-b2.location = (0.22, treads[HERO_STEP + 1][0] + RUN * 0.52, treads[HERO_STEP + 1][1] + 0.032 + 0.012)
+b2.location = (-0.34, treads[HERO_STEP + 1][0] + RUN * 0.52, treads[HERO_STEP + 1][1] + 0.032 + 0.012)
 bpy.context.view_layer.update()
 
 keep_clear = [(hero.location.x, hero.location.y, 0.12), (b1.location.x, b1.location.y, 0.15)]
@@ -506,7 +506,8 @@ scene.camera = cam
 centre = hero.matrix_world.translation.copy()
 VIEWS = {
     # where the camera sits, what it looks at, lens (mm), aperture
-    "standing": (centre + Vector((0.3, -1.05, 0.3)), centre + Vector((0.06, 0.2, 0.03)), 70, 2.8),
+    # The book fills about half the height, centred; the steps fall away soft.
+    "standing": (centre + Vector((0.14, -0.8, 0.13)), centre + Vector((-0.012, 0, 0.004)), 70, 2.0),
     "wide": (Vector((0.55, -1.6, 0.95)), centre + Vector((0.08, 0.35, 0.02)), 40, 4.0),
 }
 pos, look, lens, fstop = VIEWS[SHOT]
