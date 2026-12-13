@@ -1,2 +1,2 @@
 100
-# close, framed to keep the whole book in
+# close, one distance for every angle
