@@ -70,6 +70,9 @@ def first_hdri(names):
 
 # ---------- materials ----------
 
+MOSS_BUMP = []
+
+
 def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85):
     """A scanned surface, box-projected so blocks of any shape take it, with
     optional moss gathering in hollows and on the tops."""
@@ -117,7 +120,7 @@ def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85
     if moss > 0:
         # Moss where light does not reach (ambient occlusion) and on top faces.
         ao = n.new("ShaderNodeAmbientOcclusion")
-        ao.inputs["Distance"].default_value = 0.06
+        ao.inputs["Distance"].default_value = 0.14
         geo = n.new("ShaderNodeNewGeometry")
         sep = n.new("ShaderNodeSeparateXYZ")
         k(geo.outputs["Normal"], sep.inputs[0])
@@ -131,7 +134,7 @@ def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85
         k(ao.outputs["AO"], inv.inputs[1])
         top = n.new("ShaderNodeMath")
         top.operation = "MULTIPLY"
-        top.inputs[1].default_value = 0.35
+        top.inputs[1].default_value = 0.22
         k(sep.outputs["Z"], top.inputs[0])
         add = n.new("ShaderNodeMath")
         add.operation = "ADD"
@@ -142,13 +145,25 @@ def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85
         k(add.outputs[0], patchy.inputs[0])
         k(noise.outputs["Fac"], patchy.inputs[1])
         ramp = n.new("ShaderNodeMapRange")
-        ramp.inputs["From Min"].default_value = 0.28
-        ramp.inputs["From Max"].default_value = 0.5
+        ramp.inputs["From Min"].default_value = 0.2
+        ramp.inputs["From Max"].default_value = 0.34
         ramp.inputs["To Max"].default_value = moss
         k(patchy.outputs[0], ramp.inputs["Value"])
         mossy = n.new("ShaderNodeMix")
         mossy.data_type = "RGBA"
-        mossy.inputs["B"].default_value = (0.09, 0.14, 0.03, 1)
+        mossy.inputs["B"].default_value = (0.11, 0.19, 0.035, 1)
+        # Moss is soft: a little fuzz in its normal comes from the noise below.
+        fuzz = n.new("ShaderNodeTexNoise")
+        fuzz.inputs["Scale"].default_value = 900
+        fz = n.new("ShaderNodeMath")
+        fz.operation = "MULTIPLY"
+        k(fuzz.outputs["Fac"], fz.inputs[0])
+        k(ramp.outputs["Result"], fz.inputs[1])
+        self_bump = n.new("ShaderNodeBump")
+        self_bump.inputs["Strength"].default_value = 0.6
+        self_bump.inputs["Distance"].default_value = 0.002
+        k(fz.outputs[0], self_bump.inputs["Height"])
+        MOSS_BUMP.append(self_bump)
         k(ramp.outputs["Result"], mossy.inputs["Factor"])
         k(base, mossy.inputs["A"])
         base = mossy.outputs["Result"]
@@ -164,12 +179,17 @@ def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85
         nm.inputs["Strength"].default_value = 1.2
         k(nrm.outputs["Color"], nm.inputs["Color"])
         k(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    if moss > 0 and MOSS_BUMP:
+        mb = MOSS_BUMP.pop()
+        if nrm:
+            k(nm.outputs["Normal"], mb.inputs["Normal"])
+        k(mb.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
 
 STONE = first_texture(["rock_surface", "lichen_rock", "rock_face", "rock_boulder_dry", "mossy_rock", "rock_wall_08"])
 GROUND = first_texture(["forest_leaves_02", "forest_leaves_04", "brown_mud_leaves_01", "forest_ground_04", "forest_floor"])
-stone_mat = scanned_material("stone", STONE, tint=(0.95, 0.93, 0.88), scale=0.55, moss=0.75)
+stone_mat = scanned_material("stone", STONE, tint=(0.95, 0.93, 0.88), scale=0.55, moss=0.95)
 ground_mat = scanned_material("ground", GROUND, scale=0.7, rough=0.95)
 
 
@@ -437,6 +457,8 @@ for (y0, top) in treads:
 # One resting on the cloth books, one against the foot of the hero book.
 leaf(b1.location.x - 0.04, b1.location.y + 0.03, b1.location.z + 0.045)
 leaf(hero.location.x + 0.11, hero.location.y - 0.06, treads[HERO_STEP][1] + 0.006)
+for dx, dy in ((-0.16, -0.1), (0.24, -0.14), (0.05, -0.2), (0.33, -0.04)):
+    leaf(hero.location.x + dx, hero.location.y + dy, treads[HERO_STEP][1] + 0.005)
 # On the ground and the path beyond.
 for _ in range(900):
     x, y = rng.uniform(-4, 4), rng.uniform(-2.5, 12)
