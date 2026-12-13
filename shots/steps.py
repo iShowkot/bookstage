@@ -167,9 +167,9 @@ def scanned_material(name, maps, tint=(1, 1, 1), scale=1.0, moss=0.0, rough=0.85
     return m
 
 
-STONE = first_texture(["rock_wall_08", "stone_wall_04", "castle_wall_slates", "rough_block_wall", "rock_wall_02", "stone_wall", "cobblestone_floor_04"])
+STONE = first_texture(["rock_surface", "lichen_rock", "rock_face", "rock_boulder_dry", "mossy_rock", "rock_wall_08"])
 GROUND = first_texture(["forest_leaves_02", "forest_leaves_04", "brown_mud_leaves_01", "forest_ground_04", "forest_floor"])
-stone_mat = scanned_material("stone", STONE, tint=(0.92, 0.9, 0.86), scale=1.6, moss=0.85)
+stone_mat = scanned_material("stone", STONE, tint=(0.95, 0.93, 0.88), scale=0.55, moss=0.75)
 ground_mat = scanned_material("ground", GROUND, scale=0.7, rough=0.95)
 
 
@@ -240,7 +240,35 @@ def cloth(name, colour):
     b.inputs["Base Color"].default_value = (*colour, 1)
     b.inputs["Roughness"].default_value = 0.8
     if "Sheen Weight" in b.inputs:
-        b.inputs["Sheen Weight"].default_value = 0.4
+        b.inputs["Sheen Weight"].default_value = 0.5
+    nt = m.node_tree
+    weave = nt.nodes.new("ShaderNodeTexWave")
+    weave.inputs["Scale"].default_value = 900
+    weave.inputs["Distortion"].default_value = 2
+    weave2 = nt.nodes.new("ShaderNodeTexWave")
+    weave2.bands_direction = "Y"
+    weave2.inputs["Scale"].default_value = 900
+    mix = nt.nodes.new("ShaderNodeMath")
+    k = nt.links.new
+    k(weave.outputs["Fac"], mix.inputs[0])
+    k(weave2.outputs["Fac"], mix.inputs[1])
+    grime = nt.nodes.new("ShaderNodeTexNoise")
+    grime.inputs["Scale"].default_value = 60
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.25
+    bump.inputs["Distance"].default_value = 0.0004
+    k(mix.outputs[0], bump.inputs["Height"])
+    k(bump.outputs["Normal"], b.inputs["Normal"])
+    worn = nt.nodes.new("ShaderNodeMix")
+    worn.data_type = "RGBA"
+    worn.inputs["A"].default_value = (*colour, 1)
+    worn.inputs["B"].default_value = (*(c * 1.6 + 0.03 for c in colour), 1)
+    fac = nt.nodes.new("ShaderNodeMapRange")
+    fac.inputs["From Min"].default_value = 0.55
+    fac.inputs["To Max"].default_value = 0.6
+    k(grime.outputs["Fac"], fac.inputs["Value"])
+    k(fac.outputs["Result"], worn.inputs["Factor"])
+    k(worn.outputs["Result"], b.inputs["Base Color"])
     return m
 
 
@@ -293,8 +321,8 @@ hero.rotation_euler = Euler((math.radians(90) - lean, 0, math.radians(-14)), "XY
 hero.location = (-0.12, hero_y, treads[HERO_STEP][1] + BH / 2 * math.cos(lean) + BT / 2 * math.sin(lean) + 0.002)
 
 # Two plain cloth-bound books on the step above, one lying across the other.
-red = cloth("cloth red", (0.25, 0.04, 0.035))
-olive = cloth("cloth olive", (0.12, 0.13, 0.05))
+red = cloth("cloth red", (0.17, 0.035, 0.03))
+olive = cloth("cloth olive", (0.07, 0.085, 0.045))
 b1 = make_book("cloth1", 0.15, 0.225, 0.032, [red, red, red, paper])
 b1.rotation_euler = Euler((0, 0, math.radians(97)), "XYZ")
 b1.location = (0.2, treads[HERO_STEP + 1][0] + RUN * 0.55, treads[HERO_STEP + 1][1] + 0.016)
@@ -314,13 +342,18 @@ def clear(x, y):
 
 def leaf_mesh():
     bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=6, y_segments=10, size=0.5)
+    bmesh.ops.create_grid(bm, x_segments=10, y_segments=24, size=0.5)
     for v in bm.verts:
         x, y = v.co.x * 2, v.co.y * 2  # -1..1, y from stem to tip
-        w = (1 - y * y) ** 0.75 * (0.9 - 0.25 * y) if abs(y) < 1 else 0
-        v.co.x = x * w * 0.018
-        v.co.y = y * 0.028
-        v.co.z = abs(x) * w * 0.005 + y * y * 0.006
+        t = (y + 1) / 2  # 0 at the stem, 1 at the tip
+        # Widest a third of the way up, drawn to a point, with a toothed edge.
+        w = (math.sin(math.pi * t ** 0.8) ** 0.9) * (1 - t) ** 0.35 if 0 < t < 1 else 0
+        w *= 1 + 0.07 * math.sin(t * 46) * (abs(x) > 0.85)
+        v.co.x = x * w * 0.022
+        v.co.y = y * 0.034
+        # Folded along the midrib and curled at the tip.
+        v.co.z = abs(x) * w * 0.006 + t ** 2.5 * 0.012
+    # A short stem.
     me = bpy.data.meshes.new("leaf")
     bm.to_mesh(me)
     bm.free()
@@ -330,15 +363,45 @@ def leaf_mesh():
     info = nt.nodes.new("ShaderNodeObjectInfo")
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     els = ramp.color_ramp.elements
-    els[0].color = (0.32, 0.07, 0.02, 1)
-    els[1].color = (0.62, 0.36, 0.04, 1)
-    mid = els.new(0.45)
-    mid.color = (0.55, 0.16, 0.03, 1)
-    late = els.new(0.8)
-    late.color = (0.3, 0.2, 0.06, 1)
+    els[0].color = (0.2, 0.05, 0.02, 1)
+    els[1].color = (0.45, 0.3, 0.05, 1)
+    mid = els.new(0.35)
+    mid.color = (0.42, 0.1, 0.025, 1)
+    late = els.new(0.7)
+    late.color = (0.2, 0.12, 0.04, 1)
     nt.links.new(info.outputs["Random"], ramp.inputs[0])
     b = nt.nodes["Principled BSDF"]
-    nt.links.new(ramp.outputs[0], b.inputs["Base Color"])
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    rib = nt.nodes.new("ShaderNodeMath")
+    rib.operation = "ABSOLUTE"
+    nt.links.new(sep.outputs["X"], rib.inputs[0])
+    ribm = nt.nodes.new("ShaderNodeMapRange")
+    ribm.inputs["From Max"].default_value = 0.0012
+    ribm.inputs["To Min"].default_value = 0.55
+    nt.links.new(rib.outputs[0], ribm.inputs["Value"])
+    spots = nt.nodes.new("ShaderNodeTexNoise")
+    spots.inputs["Scale"].default_value = 260
+    spots.inputs["Detail"].default_value = 6
+    nt.links.new(tc.outputs["Object"], spots.inputs[0])
+    sm = nt.nodes.new("ShaderNodeMapRange")
+    sm.inputs["From Min"].default_value = 0.55
+    sm.inputs["From Max"].default_value = 0.75
+    sm.inputs["To Min"].default_value = 1
+    sm.inputs["To Max"].default_value = 0.35
+    nt.links.new(spots.outputs["Fac"], sm.inputs["Value"])
+    m1 = nt.nodes.new("ShaderNodeMath")
+    m1.operation = "MULTIPLY"
+    nt.links.new(ribm.outputs["Result"], m1.inputs[0])
+    nt.links.new(sm.outputs["Result"], m1.inputs[1])
+    tint = nt.nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.blend_type = "MULTIPLY"
+    tint.inputs["Factor"].default_value = 1
+    nt.links.new(ramp.outputs[0], tint.inputs["A"])
+    nt.links.new(m1.outputs[0], tint.inputs["B"])
+    nt.links.new(tint.outputs["Result"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.7
     if "Subsurface Weight" in b.inputs:
         b.inputs["Subsurface Weight"].default_value = 0.15
@@ -356,7 +419,9 @@ def leaf(x, y, z, flat=True):
     o.location = (x, y, z)
     tilt = 0.25 if flat else 1.2
     o.rotation_euler = (rng.uniform(-tilt, tilt), rng.uniform(-tilt, tilt), rng.uniform(0, math.tau))
-    s = rng.uniform(0.7, 1.3)
+    s = rng.uniform(0.6, 1.25)
+    o.data = LEAF
+    o.rotation_euler.x += rng.uniform(-0.15, 0.15) if flat else 0
     o.scale = (s, s, s)
     col.objects.link(o)
 
