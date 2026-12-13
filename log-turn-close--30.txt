@@ -10,7 +10,7 @@ SHOT stalks 159 placed
 SHOT weeds 59 placed
 SHOT blooms 49 placed
 SHOT hdri loaded
-SHOT turn -30 distance 0.784
+SHOT turn -30 distance 0.81
 SHOT rendered grass-close-turn-m30.jpg
 SHOT rendered grass-close-turn-m30-plate.jpg
 SHOT rendered grass-close-turn-m30-front.webp
