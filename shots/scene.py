@@ -427,7 +427,10 @@ def render(name, fmt="JPEG", alpha=False, samples=None):
 
 
 SAMPLES = scene.cycles.samples
-NAME = f"grass-{SHOT}" if TURN is None else f"grass-turn-{'m' if TURN < 0 else 'p'}{abs(TURN)}"
+NAME = f"grass-{SHOT}"
+if TURN is not None:
+    # The standing view's angles came first and keep their short names.
+    NAME = ("grass" if SHOT == "standing" else NAME) + f"-turn-{'m' if TURN < 0 else 'p'}{abs(TURN)}"
 
 # 1. The finished photograph, with the sample book in it. This is the
 #    picture that was approved, and the target the browser has to match.

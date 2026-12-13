@@ -18,9 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        shot: [close, flat]
         turn: [-90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90]
     env:
-      SHOT: standing
+      SHOT: ${{ matrix.shot }}
       TURN: ${{ matrix.turn }}
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +38,7 @@ jobs:
       - name: Store the pictures
         if: always()
         run: |
-          grep -E "SHOT|Error|Traceback|rror:" shots/out.log | tail -200 > "shots/out/log-turn-${TURN}.txt" || true
+          grep -E "SHOT|Error|Traceback|rror:" shots/out.log | tail -200 > "shots/out/log-turn-${SHOT}-${TURN}.txt" || true
           url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           for try in 1 2 3 4 5; do
             rm -rf /tmp/renders
@@ -45,7 +46,7 @@ jobs:
             cp -r shots/out/. /tmp/renders/
             cd /tmp/renders
             git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
-            git add -A && git commit -q -m "Turn ${TURN} from ${GITHUB_SHA::7}" || true
+            git add -A && git commit -q -m "Turn ${SHOT} ${TURN} from ${GITHUB_SHA::7}" || true
             if git push -q "$url" shots-renders; then break; fi
             cd - >/dev/null; sleep $((try * 7))
           done
