@@ -1,4 +1,4 @@
-SHOT texture rock_wall_08 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
+SHOT texture rock_surface ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
 SHOT texture forest_leaves_02 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
 SHOT hdri autumn_forest_04
 SHOT rendered steps-wide.jpg
