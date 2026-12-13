@@ -411,6 +411,7 @@ let quickTimer = 0;
 const photoScene = () => SHOTS.find((x) => x.id === (shotWanted ?? shotNow?.id))?.scene;
 const hasEffect = () => Boolean(shotNow && state.effect !== 'none');
 
+let lastPhotoScene = null;
 async function enterShot(id) {
   shotWanted = id;
   let shot;
@@ -425,6 +426,13 @@ async function enterShot(id) {
   shotNow = shot;
   lastShot = id;
   const entry = SHOTS.find((x) => x.id === id);
+  // Each photo place opens with what falls there: petals on the grass,
+  // leaves on the steps. Within a place the writer's choice stays.
+  if (entry.scene !== lastPhotoScene) {
+    lastPhotoScene = entry.scene;
+    const fall = PHOTO_SCENES.find((x) => x.id === entry.scene)?.effect;
+    if (fall && state.effect !== 'none') state.effect = fall;
+  }
   lastAngle[entry.scene] = id;
   stage.controls.autoRotate = false;
   document.body.dataset.shot = id;
@@ -432,6 +440,8 @@ async function enterShot(id) {
   showAngles();
   layout();
   paintShot();
+  paintEffect?.();
+  applyEffect();
 }
 
 // The angles of the current photo scene, as buttons on the picture.
@@ -1097,7 +1107,7 @@ async function renderTile(id, kind) {
 // After the cover the writer lands in one place and flips to the next, like
 // photos. The strongest and most different places come first, so a few
 // flips show the range. Their own photo is the last stop, once they have one.
-const ORDER = ['grass', 'cafe', 'shelf', 'desk', 'pier', 'nook', 'lakeside', 'reading', 'studio', 'garden', 'restaurant', 'lounge', 'park', 'waterfront', 'floating', 'store'];
+const ORDER = ['grass', 'steps', 'cafe', 'shelf', 'desk', 'pier', 'nook', 'lakeside', 'reading', 'studio', 'garden', 'restaurant', 'lounge', 'park', 'waterfront', 'floating', 'store'];
 let currentPlace = null;
 let shotsReady = null;
 const sequence = () => {

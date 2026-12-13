@@ -163,11 +163,11 @@ const over = new THREE.ShaderMaterial({
 // Develop scene light: through the photograph's own film response where
 // there is one (see shots.js), otherwise a plain filmic curve. Premultiplied.
 const develop = new THREE.ShaderMaterial({
-  uniforms: { t: { value: null }, tFilm: { value: null }, film: { value: new THREE.Vector3(32, -10, 16) }, useFilm: { value: 1 }, exposure: { value: 1 } },
+  uniforms: { t: { value: null }, tFilm: { value: null }, film: { value: new THREE.Vector3(32, -10, 16) }, useFilm: { value: 1 }, natural: { value: 0 }, exposure: { value: 1 } },
   vertexShader: VERT,
   fragmentShader: `
     precision highp sampler3D;
-    uniform sampler2D t; uniform sampler3D tFilm; uniform vec3 film; uniform float useFilm; uniform float exposure; varying vec2 vUv;
+    uniform sampler2D t; uniform sampler3D tFilm; uniform vec3 film; uniform float useFilm; uniform float natural; uniform float exposure; varying vec2 vUv;
     ${GRADE_GLSL}
     void main() {
       vec4 c = texture2D(t, vUv);
@@ -177,7 +177,7 @@ const develop = new THREE.ShaderMaterial({
       if (useFilm > 0.5) {
         vec3 u = clamp((log2(max(light, 1e-7) / 0.18) - film.y) / film.z, 0.0, 1.0);
         developed = texture(tFilm, (u * (film.x - 1.0) + 0.5) / film.x).rgb;
-        developed = grade(developed); // the scene's look, as on the picture
+        developed = natural > 0.5 ? gradeTone(developed) : grade(developed); // the scene's look, as on the picture
       } else {
         vec3 x = light * exposure;
         // Straight up to 0.8, then a soft shoulder to white.
@@ -539,6 +539,7 @@ export class EffectLayer {
     develop.uniforms.t.value = acc.texture;
     const film = this.rig.film;
     develop.uniforms.useFilm.value = film ? 1 : 0;
+    develop.uniforms.natural.value = this.rig?.natural ? 1 : 0;
     if (film) {
       develop.uniforms.tFilm.value = film.cube;
       develop.uniforms.film.value.set(film.size, film.low, film.stops);

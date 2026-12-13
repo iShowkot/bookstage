@@ -56,6 +56,8 @@ export default {
   angleClose: 'কাছ থেকে',
   angleAbove: 'ওপর থেকে',
   sceneGrass: 'ঘাসের মাঝে',
+  sceneSteps: 'পাথরের সিঁড়িতে',
+  angleWide: 'দূর থেকে',
   effectLabel: 'বাতাসে',
   effectTune: 'পরিমাণ ও বাতাস',
   spaceYours: 'আপনার নিজের ছবি',

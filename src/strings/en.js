@@ -56,6 +56,8 @@ export default {
   angleClose: 'Close',
   angleAbove: 'From above',
   sceneGrass: 'In the grass',
+  sceneSteps: 'On the stone steps',
+  angleWide: 'Wide',
   effectLabel: 'In the air',
   effectTune: 'Amount and wind',
   spaceYours: 'Your own photo',

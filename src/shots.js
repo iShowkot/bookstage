@@ -24,9 +24,16 @@ export const SHOTS = [
   { id: 'grass-standing', scene: 'grass', angle: 'standing', density: 1, dof: { fstop: 2.4, lens: 85 } },
   { id: 'grass-close', scene: 'grass', angle: 'close', density: 0.55, dof: { fstop: 5.6, lens: 70 } },
   { id: 'grass-flat', scene: 'grass', angle: 'above', density: 0.45, dof: { fstop: 4, lens: 50 } },
+  { id: 'steps-standing', scene: 'steps', angle: 'close', density: 0.8, dof: { fstop: 2.8, lens: 70 } },
+  { id: 'steps-wide', scene: 'steps', angle: 'wide', density: 1, dof: { fstop: 4, lens: 40 } },
 ];
-export const PHOTO_SCENES = [{ id: 'grass', label: 'sceneGrass', tone: '#55683a', effect: 'petals' }];
-export const ANGLE_LABELS = { standing: 'angleStanding', close: 'angleClose', above: 'angleAbove' };
+export const PHOTO_SCENES = [
+  // `look`: vivid lifts olive grass to fresh green (see grade.js); natural
+  // keeps the render's own colours, as stone and moss want.
+  { id: 'grass', label: 'sceneGrass', tone: '#55683a', effect: 'petals', look: 'vivid' },
+  { id: 'steps', label: 'sceneSteps', tone: '#7a6a52', effect: 'leaves', look: 'natural' },
+];
+export const ANGLE_LABELS = { standing: 'angleStanding', close: 'angleClose', above: 'angleAbove', wide: 'angleWide' };
 export const shotsOf = (scene) => SHOTS.filter((x) => x.scene === scene);
 
 export { fromBlender };
@@ -199,6 +206,7 @@ export function shotRig(shot, book) {
     standing,
     dof,
     grassTop: meta.grass?.top ?? 0.09,
+    natural: PHOTO_SCENES.find((x) => x.id === entry.scene)?.look === 'natural',
     density: entry.density ?? 1,
     film: { cube: shot.film, size: meta.film.size, low: meta.film.low, stops: meta.film.stops },
   };
@@ -254,16 +262,16 @@ export function composeShot(shot, book, renderer, { debug, scale = 1 } = {}) {
     c.getContext('2d').drawImage(src, 0, 0, W, H);
     return c;
   };
-  // The scene's look (see grade.js): the full grade on the photograph,
-  // brightness only on the book. The graded photograph is kept.
+  // The scene's look (see grade.js): the full grade on the photograph
+  // (brightness only, for a natural place), brightness only on the book. The graded photograph is kept.
   const bookLayer = layer(renderer.domElement);
   if (!debug) {
     gradeCanvas(bookLayer, renderer, { tone: true });
     if (!shot.graded || shot.graded.W !== W) {
       const p = layer(plate);
-      gradeCanvas(p, renderer);
+      gradeCanvas(p, renderer, { tone: rig.natural });
       const f = layer(front);
-      gradeCanvas(f, renderer);
+      gradeCanvas(f, renderer, { tone: rig.natural });
       shot.graded = { W, plate: p, front: f };
     }
   }
