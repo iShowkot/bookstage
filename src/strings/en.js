@@ -145,6 +145,7 @@ export default {
   placeWaterfront: 'Harbour at night',
   optStone: 'Stone',
   optShelfBooks: 'Books on the shelf',
+  language: 'Language',
   langEn: 'English',
   langBn: 'বাংলা',
   langHi: 'हिन्दी',

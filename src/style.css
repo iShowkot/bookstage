@@ -599,3 +599,10 @@ body[data-mode="scene"] .savegroup { display: flex; align-items: stretch; }
   body[data-mode="scene"] .where { display: none; }
   body[data-mode="scene"] .top { justify-content: flex-end; }
 }
+
+/* Language: a small switch on the first screen only. */
+.lang { display: none; height: 40px; padding: 0 32px 0 14px; border: 0; border-radius: 999px; background: var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8eaed' stroke-width='2'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") right 10px center / 16px no-repeat; color: var(--text); font: inherit; font-size: 14px; -webkit-appearance: none; appearance: none; cursor: pointer; }
+body[data-mode="hero"] .lang { display: inline-block; }
+/* Bengali and Hindi read better a little larger and without letter-spacing tricks. */
+:lang(bn) body, :lang(hi) body { font-size: 1.02em; }
+:lang(bn) .heroTitle, :lang(hi) .heroTitle, :lang(bn) h1, :lang(hi) h1 { letter-spacing: 0; line-height: 1.25; }

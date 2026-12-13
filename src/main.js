@@ -8,7 +8,7 @@ import {
   sliceWrap,
   spineColourOf,
 } from './textures.js';
-import { setLanguage, t } from './i18n.js';
+import { setLanguage, t, pickLanguage, chooseLanguage, LANGUAGES } from './i18n.js';
 import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
 import { placeFile, placesManifest } from './places.js';
 import { SHOTS, PHOTO_SCENES, ANGLE_LABELS, shotsOf, loadShot, composeShot, shotRig, shotsManifest, shotFile } from './shots.js';
@@ -72,7 +72,18 @@ const state = {
   type: 'jpg', // the still file type; a video is its own button
 };
 
-setLanguage('en');
+setLanguage(pickLanguage());
+// The language switch on the first screen: a choice is remembered, and the
+// page reloads so every label, including the ones drawn later, follows.
+{
+  const sel = $('#lang');
+  sel.replaceChildren(...LANGUAGES.map(([code, name]) => new Option(name, code)));
+  sel.value = document.documentElement.lang;
+  sel.addEventListener('change', () => {
+    chooseLanguage(sel.value);
+    location.reload();
+  });
+}
 const stage = new Stage($('#canvas'));
 stage.pullBack = 1.5; // the first screen shows the book smaller, with the place around it
 
@@ -107,6 +118,7 @@ function rebuild() {
   stage.setBook(buildBook(s, { front, spine, back, spineColour }, stage.renderer));
   if (shotNow) paintShot();
   coverVersion++;
+  scheduleWarm();
   if (document.body.dataset.mode === 'gallery') refreshGallery();
 
   $('#spineMm').textContent = `${(d.spine * 1000).toFixed(1)} mm`;
@@ -1125,6 +1137,40 @@ function setStripThumb(id, canvas) {
   const b = $(`#strip [data-id="${id}"]`);
   if (b) b.style.backgroundImage = `url("${stripThumbs[id]}")`;
 }
+// The studio sets have no photograph to show in the Place grid, so their
+// thumbnails are drawn here, with the writer's book, one at a time, while a
+// photo scene is on screen (the 3D stage is idle then). They download nothing.
+let warming = false;
+let warmedFor = -1;
+function scheduleWarm() {
+  if (warming || warmedFor === coverVersion) return;
+  setTimeout(warmSetThumbs, 1500);
+}
+async function warmSetThumbs() {
+  const idle = () => document.body.dataset.mode === 'scene' && state.space !== '3d' && !document.hidden && !recording;
+  if (warming || !idle() || !stage.master) return;
+  warming = true;
+  const version = coverVersion;
+  try {
+    for (const id of SET_ORDER) {
+      if (!idle() || version !== coverVersion) return;
+      if (stripThumbs[id] && stripThumbs[id + ':v'] === version) continue;
+      await stage.setScene(id);
+      if (!idle() || stage.sceneId !== id) return;
+      stage.resize(120, 150, 1 / Math.min(devicePixelRatio || 1, 2));
+      stage.frame();
+      const { blob } = await stage.exportImage({ width: 120, height: 150, type: 'image/jpeg', quality: 0.8 });
+      if (!idle()) return;
+      setStripThumb(id, await createImageBitmap(blob));
+      stripThumbs[id + ':v'] = version;
+      await new Promise((r) => setTimeout(r, 120)); // let the page breathe between sets
+    }
+    warmedFor = version;
+  } finally {
+    warming = false;
+  }
+}
+
 function paintStrip() {
   const seq = sequence();
   const i = seq.indexOf(currentPlace);
@@ -1200,6 +1246,7 @@ function openScene(id, dir = 0) {
     if (!shotNow) stage.frame();
     paintWhere();
     maybeCoach();
+    scheduleWarm();
     // A 3D place wears its own small picture in the strip once visited.
     if (!shotNow && !stripThumbs[id] && stage.sceneId === id) {
       const { blob } = await stage.exportImage({ width: 120, height: 150, type: 'image/jpeg', quality: 0.8 });

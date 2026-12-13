@@ -316,3 +316,5 @@ sheet in a photo; the view buttons and frame sizes vanished).
 - A photo scene is composed at about screen size for viewing and again at full size only when a picture or video is saved: on a slowed phone-like setup 0.75 s instead of 2.5 s, a quarter of the pixels, far less graphics memory.
 - The grass foreground layers are recompressed at build (30-46% smaller, no visible change). Phones with 4 GB of memory or less draw the 3D stage at 1.5x instead of 2x.
 - Not yet measured on a real phone.
+- Interface in English, Bengali and Hindi (src/strings/bn.js, hi.js). Picked from a saved choice, else the browser's languages, else Bengali on Bangladesh time, else English. A small switch on the first screen; changing it reloads the page.
+- Studio sets get real thumbnails in the Place grid: drawn with the writer's book, one at a time, while a photo scene is on screen and the 3D stage is idle. They download nothing. Redrawn after the cover changes.
