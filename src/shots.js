@@ -27,6 +27,23 @@ export const SHOTS = [
   { id: 'steps-standing', scene: 'steps', angle: 'close', density: 0.5, dof: { fstop: 2, lens: 70 } },
   { id: 'steps-wide', scene: 'steps', angle: 'wide', density: 1, dof: { fstop: 4, lens: 40 } },
 ];
+// Views the writer can turn by dragging: the camera walks round the book in
+// steps, each a full render (shots/scene.py, TURN). `sens`: degrees turned
+// by a drag across the whole picture.
+export const TURNS = {
+  'grass-standing': { from: -90, to: 90, step: 15, sens: 150 },
+};
+export const TURN_SHOTS = Object.entries(TURNS).flatMap(([base, s]) => {
+  const entry = SHOTS.find((x) => x.id === base);
+  const out = [];
+  for (let a = s.from; a <= s.to; a += s.step) {
+    const id = `${entry.scene}-turn-${a < 0 ? 'm' : 'p'}${Math.abs(a)}`;
+    out.push({ ...entry, id, turnOf: base, turn: a });
+  }
+  return out;
+});
+export const findShot = (id) => SHOTS.find((x) => x.id === id) || TURN_SHOTS.find((x) => x.id === id);
+
 export const PHOTO_SCENES = [
   // `look`: vivid lifts olive grass to fresh green (see grade.js); natural
   // keeps the render's own colours, as stone and moss want.
@@ -191,7 +208,7 @@ export function shotRig(shot, book) {
   camera.updateMatrixWorld(true);
   camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
 
-  const entry = SHOTS.find((x) => x.id === shot.id) || {};
+  const entry = findShot(shot.id) || {};
   const lens = meta.dof?.lens ?? entry.dof?.lens ?? 18 / Math.tan((meta.camera.fovY * D2R) / 2);
   const focus = meta.dof?.focus ?? camera.position.clone().setFromMatrixPosition(camera.matrixWorld).distanceTo(new THREE.Vector3().setFromMatrixPosition(copy.matrix));
   const dof = { lens, fstop: meta.dof?.fstop ?? entry.dof?.fstop ?? 4, focus, sensor: meta.dof?.sensor ?? 36 };
@@ -281,7 +298,19 @@ export function composeShot(shot, book, renderer, { debug, scale = 1 } = {}) {
   const ctx = out.getContext('2d');
   if (debug !== 'book') ctx.drawImage(debug ? plate : shot.graded.plate, 0, 0, W, H);
   ctx.drawImage(bookLayer, 0, 0, W, H);
-  if (debug !== 'book' && debug !== 'nofront') ctx.drawImage(debug ? front : shot.graded.front, 0, 0, W, H);
+  if (debug !== 'book' && debug !== 'nofront') {
+    // What comes in front of the book matters only over the book. Elsewhere
+    // the plate already shows the same place, and drawing the front there
+    // would trace the (larger) hole left for any book as a faint seam.
+    const over = document.createElement('canvas');
+    over.width = W;
+    over.height = H;
+    const o = over.getContext('2d');
+    o.drawImage(debug ? front : shot.graded.front, 0, 0, W, H);
+    o.globalCompositeOperation = 'destination-in';
+    o.drawImage(bookLayer, 0, 0, W, H);
+    ctx.drawImage(over, 0, 0);
+  }
 
   target.dispose();
   for (const [m, v] of sheen) m.specularIntensity = v;

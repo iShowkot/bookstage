@@ -11,7 +11,8 @@ import {
 import { setLanguage, t, pickLanguage, chooseLanguage, LANGUAGES } from './i18n.js';
 import { SCENES, PLACE_ORDER, SET_ORDER } from './scenes.js';
 import { placeFile, placesManifest } from './places.js';
-import { SHOTS, PHOTO_SCENES, ANGLE_LABELS, shotsOf, loadShot, composeShot, shotRig, shotsManifest, shotFile } from './shots.js';
+import { SHOTS, PHOTO_SCENES, ANGLE_LABELS, shotsOf, loadShot, composeShot, shotRig, shotsManifest, shotFile, TURNS, TURN_SHOTS, findShot } from './shots.js';
+import { Turner, turnBaseOf, turnAngleOf, turnIdAt } from './turn.js';
 import { EffectLayer } from './effects.js';
 import { loadBackdrop, backdropRig, composeBackdrop, PLACE_DEFAULT } from './backdrop.js';
 import { recordVideo } from './video.js';
@@ -264,7 +265,7 @@ function initControls() {
   let sx = null;
   let sy = 0;
   $('#shotCanvas').addEventListener('pointerdown', (e) => {
-    if (state.space === 'photo') ((sx = e.clientX), (sy = e.clientY));
+    if (state.space === 'photo' && !turnable()) ((sx = e.clientX), (sy = e.clientY));
   });
   addEventListener('pointerup', (e) => {
     if (sx == null) return;
@@ -339,7 +340,7 @@ function initControls() {
   $('#shadow').addEventListener('change', (e) => stage.setShadow(e.target.checked));
   syncScene();
 
-  paintAngle = group('angle', () => shotNow && SHOTS.find((x) => x.id === shotNow.id)?.angle, (v) => {
+  paintAngle = group('angle', () => shotNow && findShot(shotNow.id)?.angle, (v) => {
     const shot = SHOTS.find((x) => x.scene === photoScene() && x.angle === v);
     if (shot) changeScene(shot.id);
   });
@@ -396,6 +397,10 @@ let shotNow = null; // the loaded shot on screen
 let shotWanted = null; // its id, from the moment it is asked for
 let shotBase = null; // the shot with the book in it, full size, no effects
 let shotsHere = []; // shots whose pictures are on this server
+const turnsHere = new Set(); // views that can be turned, all their angles here
+const turner = new Turner();
+// The view under the picture can be turned by dragging.
+const turnable = () => state.space === 'photo' && shotNow && turnsHere.has(turnBaseOf(shotNow.id));
 let lastShot = null;
 let last3d = null;
 const lastAngle = {}; // per photo scene, the angle last looked at
@@ -408,7 +413,7 @@ let pickBackdrop = () => {};
 let backdrop = null; // the writer's own photo, once chosen
 let quickTimer = 0;
 
-const photoScene = () => SHOTS.find((x) => x.id === (shotWanted ?? shotNow?.id))?.scene;
+const photoScene = () => findShot(shotWanted ?? shotNow?.id)?.scene;
 const hasEffect = () => Boolean(shotNow && state.effect !== 'none');
 
 let lastPhotoScene = null;
@@ -425,7 +430,7 @@ async function enterShot(id) {
   if (shotWanted !== id) return; // moved on while it loaded
   shotNow = shot;
   lastShot = id;
-  const entry = SHOTS.find((x) => x.id === id);
+  const entry = findShot(id);
   // Each photo place opens with what falls there: petals on the grass,
   // leaves on the steps. Within a place the writer's choice stays.
   if (entry.scene !== lastPhotoScene) {
@@ -437,6 +442,9 @@ async function enterShot(id) {
   stage.controls.autoRotate = false;
   document.body.dataset.shot = id;
   setSpace('photo');
+  if (turnable()) document.body.dataset.turn = '';
+  else delete document.body.dataset.turn;
+  showDragHint();
   showAngles();
   layout();
   paintShot();
@@ -508,6 +516,60 @@ function initDrag() {
     $('#place-size').value = state.place.size;
     paintShot({ quick: true });
   };
+  // Drag a turnable photograph to walk round the book.
+  let turn = null;
+  const drawTurn = () => turn && turner.draw($('#shotCanvas'), turn.angle);
+  frame.addEventListener('pointerdown', (e) => {
+    if (!turnable() || e.button > 0) return;
+    turn = { x: e.clientX, y: e.clientY, from: turnAngleOf(shotNow.id), angle: turnAngleOf(shotNow.id), base: turnBaseOf(shotNow.id), on: false, id: e.pointerId };
+  });
+  frame.addEventListener('pointermove', (e) => {
+    if (!turn || e.pointerId !== turn.id) return;
+    const dx = e.clientX - turn.x;
+    if (!turn.on) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - turn.y)) return;
+      turn.on = true;
+      frame.setPointerCapture(e.pointerId);
+      try {
+        localStorage.setItem(DRAG_SEEN, '1');
+      } catch {}
+      $('#dragHint').hidden = true;
+      $('#petalSlot').style.visibility = 'hidden';
+    }
+    const s = TURNS[turn.base];
+    // Dragging left walks the camera left round the book.
+    turn.angle = Math.max(s.from, Math.min(s.to, turn.from - (dx / frame.clientWidth) * s.sens));
+    turner.prepare(turn.base, turn.angle, stage.master, stage.renderer, coverVersion, drawTurn);
+    drawTurn();
+  });
+  const endTurn = async (e) => {
+    if (!turn || e.pointerId !== turn.id) return;
+    const done = turn;
+    if (!done.on) return void (turn = null);
+    const s = TURNS[done.base];
+    const target = Math.round(done.angle / s.step) * s.step;
+    // Settle on the nearest angle, briefly.
+    const start = performance.now();
+    const from = done.angle;
+    await new Promise((resolve) => {
+      const go = (now) => {
+        const k = Math.min(1, (now - start) / 160);
+        done.angle = from + (target - from) * (1 - (1 - k) * (1 - k));
+        drawTurn();
+        if (k < 1) requestAnimationFrame(go);
+        else resolve();
+      };
+      requestAnimationFrame(go);
+    });
+    turn = null;
+    const id = turnIdAt(done.base, target);
+    if (id && id !== shotNow?.id && !(target === 0 && done.from === 0 && shotNow?.id === done.base)) await enterShot(id);
+    else paintShot();
+    $('#petalSlot').style.visibility = '';
+  };
+  frame.addEventListener('pointerup', endTurn);
+  frame.addEventListener('pointercancel', endTurn);
+
   frame.addEventListener('pointerdown', (e) => {
     if (state.space !== 'yours') return;
     frame.setPointerCapture(e.pointerId);
@@ -557,6 +619,7 @@ function leaveShot() {
   if (!shotNow && !shotWanted) return;
   shotNow = shotWanted = shotBase = null;
   delete document.body.dataset.shot;
+  delete document.body.dataset.turn;
   $('#angles').hidden = true;
   setMotion(state.motion);
   layout();
@@ -689,7 +752,7 @@ function changeScene(id) {
   // A photo scene opens on the angle last looked at, or its first.
   const scene = PHOTO_SCENES.find((x) => x.id === id);
   if (scene) id = lastAngle[id] || shotsOf(id).find((x) => shotsHere.includes(x.id))?.id || id;
-  if (SHOTS.some((x) => x.id === id)) return enterShot(id).finally(() => chip?.removeAttribute('aria-busy'));
+  if (findShot(id)) return enterShot(id).finally(() => chip?.removeAttribute('aria-busy'));
   leaveShot();
   last3d = id;
   setSpace('3d');
@@ -1021,6 +1084,10 @@ function buildGallery() {
 
   shotsReady = shotsManifest().then(({ shots }) => {
     shotsHere = SHOTS.map((x) => x.id).filter((id) => shots.includes(id));
+    // A view turns only when every one of its angles is on this server.
+    for (const base of Object.keys(TURNS)) {
+      if (TURN_SHOTS.filter((x) => x.turnOf === base).every((x) => shots.includes(x.id))) turnsHere.add(base);
+    }
     buildStrip();
     for (const scene of PHOTO_SCENES) {
       const first = shotsOf(scene.id).find((x) => shotsHere.includes(x.id));
@@ -1302,7 +1369,7 @@ function showDragHint() {
     seen = Boolean(localStorage.getItem(DRAG_SEEN));
   } catch {}
   $('#dragHint span').textContent = t(matchMedia('(pointer: coarse)').matches ? 'dragHintTouch' : 'dragHint');
-  $('#dragHint').hidden = seen || state.space !== '3d' || document.body.dataset.mode !== 'scene';
+  $('#dragHint').hidden = seen || !(state.space === '3d' || turnable()) || document.body.dataset.mode !== 'scene';
 }
 $('#canvas').addEventListener('pointerdown', () => {
   try {

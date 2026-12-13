@@ -320,3 +320,9 @@ sheet in a photo; the view buttons and frame sizes vanished).
 - Studio sets get real thumbnails in the Place grid: drawn with the writer's book, one at a time, while a photo scene is on screen and the 3D stage is idle. They download nothing. Redrawn after the cover changes.
 - Installable: web app manifest with icons (scripts/make-icons.mjs, from the favicon mark; maskable version for Android), Apple home-screen tags, and a service worker (public/sw.js) that keeps whatever has been opened for offline use. The page is network-first, everything else is kept on first fetch; each deploy stamps its own cache name so phones drop old files. Chrome reports it installable; the first screen loads offline.
 - Saving on phones goes to the share sheet (Save to Photos, or straight to Facebook, WhatsApp, Messenger); elsewhere, or if the phone declines, a normal download.
+
+## Turning the grass (Standing view)
+
+People expect every place to turn like the 3D ones. A finished photograph can't be redrawn live at the same quality, so the Standing view on the grass was rendered from 13 camera positions, 15 degrees apart, walking 180 degrees round the book (page edges to spine). Dragging sideways shows the nearest frames, composed small with the writer's book, dissolving into the next across the middle of each step; letting go settles on the nearest angle and draws it at full size with the falling petals. The frames (about 5 MB) load only on the first drag. Close and From above stay fixed until the feel is confirmed on a phone.
+
+The front layer is now drawn only over the writer's book: elsewhere the plate shows the same place, and the larger hole left for any book traced a faint seam above shorter books.
