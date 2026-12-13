@@ -36,7 +36,7 @@ jobs:
         with:
           path: shots/cache
           key: shots-assets-v1
-      - run: cd shots && python steps.py -- "$SHOT" "$SCALE" 2>&1 | tee shots/out.log
+      - run: (cd shots && python steps.py -- "$SHOT" "$SCALE") 2>&1 | tee shots/out.log
       - name: Store the pictures
         if: always()
         run: |
