@@ -388,6 +388,22 @@ cam.rotation_euler = (look - pos).to_track_quat("-Z", "Y").to_euler()
 cam.data.lens = lens
 cam.data.sensor_width = 36
 cam.data.dof.use_dof = True
+if TURN is not None:
+    # Walking round, step back only as far as it takes to keep the whole
+    # book inside the picture; at the front nothing changes.
+    from bpy_extras.object_utils import world_to_camera_view
+
+    scene.render.resolution_x, scene.render.resolution_y = 1440, 1800
+    away = pos - look
+    for _ in range(40):
+        cam.location = look + away
+        bpy.context.view_layer.update()
+        pts = [world_to_camera_view(scene, cam, book.matrix_world @ Vector(c)) for c in book.bound_box]
+        if all(0.07 < q.x < 0.93 and 0.07 < q.y < 0.93 for q in pts):
+            break
+        away *= 1.03
+    pos = cam.location.copy()
+    log("turn", TURN, "distance", round(away.length, 3))
 cam.data.dof.focus_distance = (look - pos).length
 cam.data.dof.aperture_fstop = fstop
 

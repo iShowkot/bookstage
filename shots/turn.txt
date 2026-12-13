@@ -1,2 +1,2 @@
 100
-# close, flat
+# close, framed to keep the whole book in
