@@ -807,11 +807,16 @@ async function download(video = false) {
       });
     }
     const slug = (state.title || 'book').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'book';
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(out.blob);
-    a.download = `bookstage-${slug}-${out.width}x${out.height}.${out.ext || (jpg ? 'jpg' : 'png')}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const name = `bookstage-${slug}-${out.width}x${out.height}.${out.ext || (jpg ? 'jpg' : 'png')}`;
+    // On a phone, the share sheet: Save to Photos, or straight to Facebook,
+    // WhatsApp, Messenger. Elsewhere (or if the phone says no), a download.
+    if (!(await shareFile(out.blob, name))) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(out.blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
     const lostClear = state.type === 'png-clear' && !SCENES[stage.sceneId].transparent;
     toast(out.ext ? t('videoSaved') : lostClear ? t('noClear') : t('saved', { w: out.width, h: out.height }));
   } finally {
@@ -1317,6 +1322,25 @@ function openSave(open) {
     syncEffectUi();
     (box.querySelector('.cta:not([hidden]):not(.second)') || box.querySelector('.cta'))?.focus({ preventScroll: true });
   } else preview(null);
+}
+
+// Hand a saved file to the phone's share sheet. True if it went there (or the
+// person closed the sheet); false to fall back to a plain download.
+async function shareFile(blob, name) {
+  if (!matchMedia('(pointer: coarse)').matches || !navigator.canShare) return false;
+  const file = new File([blob], name, { type: blob.type || (name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg') });
+  if (!navigator.canShare({ files: [file] })) return false;
+  try {
+    await navigator.share({ files: [file] });
+    return true;
+  } catch (e) {
+    return e?.name === 'AbortError'; // closed the sheet: nothing more to do
+  }
+}
+
+// Works offline for anything opened before (public/sw.js). Not in development.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
 // Leave the first screen: the writer's book in every place.

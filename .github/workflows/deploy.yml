@@ -49,6 +49,8 @@ jobs:
       - run: npm run covers
         continue-on-error: true
       - run: npm run build
+      # Each deploy gets its own offline cache, so phones drop old files.
+      - run: sed -i "s/bookstage-v1/bookstage-${GITHUB_SHA::8}/" dist/sw.js
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with: { path: dist }

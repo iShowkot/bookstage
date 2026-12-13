@@ -318,3 +318,5 @@ sheet in a photo; the view buttons and frame sizes vanished).
 - Not yet measured on a real phone.
 - Interface in English, Bengali and Hindi (src/strings/bn.js, hi.js). Picked from a saved choice, else the browser's languages, else Bengali on Bangladesh time, else English. A small switch on the first screen; changing it reloads the page.
 - Studio sets get real thumbnails in the Place grid: drawn with the writer's book, one at a time, while a photo scene is on screen and the 3D stage is idle. They download nothing. Redrawn after the cover changes.
+- Installable: web app manifest with icons (scripts/make-icons.mjs, from the favicon mark; maskable version for Android), Apple home-screen tags, and a service worker (public/sw.js) that keeps whatever has been opened for offline use. The page is network-first, everything else is kept on first fetch; each deploy stamps its own cache name so phones drop old files. Chrome reports it installable; the first screen loads offline.
+- Saving on phones goes to the share sheet (Save to Photos, or straight to Facebook, WhatsApp, Messenger); elsewhere, or if the phone declines, a normal download.
