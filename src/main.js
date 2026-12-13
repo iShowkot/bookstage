@@ -752,6 +752,8 @@ function changeScene(id) {
   // A photo scene opens on the angle last looked at, or its first.
   const scene = PHOTO_SCENES.find((x) => x.id === id);
   if (scene) id = lastAngle[id] || shotsOf(id).find((x) => shotsHere.includes(x.id))?.id || id;
+  // A turnable view framed differently from its still opens on its own front.
+  if (TURNS[id]?.open && turnsHere.has(id)) id = turnIdAt(id, 0) || id;
   if (findShot(id)) return enterShot(id).finally(() => chip?.removeAttribute('aria-busy'));
   leaveShot();
   last3d = id;

@@ -32,7 +32,8 @@ export const SHOTS = [
 // by a drag across the whole picture.
 export const TURNS = {
   'grass-standing': { from: -90, to: 90, step: 15, sens: 150 },
-  // 'grass-close': { from: -90, to: 90, step: 15, sens: 150 }, // re-rendering, framed tighter
+  // `open`: start on the turning frames' own front view (its framing differs).
+  'grass-close': { from: -90, to: 90, step: 15, sens: 150, open: true },
   'grass-flat': { from: -90, to: 90, step: 15, sens: 150 },
 };
 export const TURN_SHOTS = Object.entries(TURNS).flatMap(([base, s]) => {
@@ -243,10 +244,18 @@ export function composeShot(shot, book, renderer, { debug, scale = 1 } = {}) {
   const W = Math.max(2, Math.round(rig.W * scale));
   const H = Math.max(2, Math.round(rig.H * scale));
   scene.add(copy);
+  // Walking round a book in sunlight passes through the angle where the sun
+  // mirrors off the cover. In a mockup the cover must stay readable, so the
+  // turning views give the book a calmer, more matte surface.
+  const turning = Boolean(findShot(shot.id)?.turnOf);
   const sheen = [];
   copy.traverse((o) => {
     for (const m of [].concat(o.material || [])) {
-      if (m.isMeshPhysicalMaterial) sheen.push([m, m.specularIntensity]), (m.specularIntensity = 1);
+      if (m.isMeshPhysicalMaterial) {
+        sheen.push([m, m.specularIntensity, m.roughness]);
+        m.specularIntensity = turning ? 0.12 : 1;
+        if (turning) m.roughness = Math.max(m.roughness, 0.85);
+      }
     }
   });
 
@@ -316,7 +325,7 @@ export function composeShot(shot, book, renderer, { debug, scale = 1 } = {}) {
   }
 
   target.dispose();
-  for (const [m, v] of sheen) m.specularIntensity = v;
+  for (const [m, v, r] of sheen) ((m.specularIntensity = v), (m.roughness = r));
   renderer.setRenderTarget(keep.target);
   renderer.toneMapping = keep.tone;
   renderer.toneMappingExposure = keep.exposure;
