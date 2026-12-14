@@ -1,5 +1,5 @@
 SHOT texture rough_linen ['AO', 'Diffuse', 'Displacement', 'Mask', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
-SHOT texture wool_boucle ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
+SHOT texture knitted_fleece ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
 SHOT texture velour_velvet ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
 SHOT texture dark_wood ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
 SHOT texture beige_wall_001 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
