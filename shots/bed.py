@@ -593,13 +593,21 @@ tea_mat.use_nodes = True
 tb = tea_mat.node_tree.nodes["Principled BSDF"]
 tb.inputs["Base Color"].default_value = (0.09, 0.025, 0.006, 1)
 tb.inputs["Roughness"].default_value = 0.02
-# The bowl, not the handle: the narrower side of the cup's footprint.
-radius = min(c_hi.x - c_lo.x, c_hi.y - c_lo.y) / 2 * 0.86
-bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=0.002, vertices=64,
-                                    location=((c_lo.x + c_hi.x) / 2, (c_lo.y + c_hi.y) / 2, c_hi.z - (c_hi.z - c_lo.z) * 0.18))
+# The tea fills the bowl a little below the rim: measure the rim itself
+# (the highest ring of the cup's vertices), not the cup with its handle.
+bpy.context.view_layer.update()
+wv = [o.matrix_world @ v.co for o in cup for v in o.data.vertices]
+top = max(p.z for p in wv)
+rim = [p for p in wv if p.z > top - 0.003]
+cx = sum(p.x for p in rim) / len(rim)
+cy = sum(p.y for p in rim) / len(rim)
+dists = sorted(math.hypot(p.x - cx, p.y - cy) for p in rim)
+radius = dists[len(dists) // 4] * 0.93  # the inner side of the rim
+depth = top - min(p.z for p in wv)
+bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=0.002, vertices=64, location=(cx, cy, top - depth * 0.2))
 liquid = bpy.context.object
 liquid.data.materials.append(tea_mat)
-log('cup', [round(v, 3) for v in (c_hi - c_lo)], 'tea radius', round(radius, 3))
+log('cup rim', round(dists[len(dists) // 4], 4), 'depth', round(depth, 4), 'tea radius', round(radius, 4))
 
 # Pillows against the headboard, out of focus behind everything.
 pillows = import_model("throw_pillows_01")
