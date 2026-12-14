@@ -303,12 +303,12 @@ def plain(name, colour, rough=0.8):
 
 
 LINEN = first_texture(["rough_linen", "stretch_poplin", "cotton_jersey", "waffle_pique_cotton"])
-KNIT = first_texture(["knitted_fleece", "wool_boucle", "curly_teddy_natural", "polar_fleece"])
+KNIT = first_texture(["wool_boucle", "knitted_fleece", "curly_teddy_natural", "polar_fleece"])
 VELVET = first_texture(["velour_velvet", "scuba_suede", "ribbed_corduroy"])
 WOOD = first_texture(["dark_wood", "wood_table_001", "fine_grained_wood", "brown_planks_03"])
 PLASTER = first_texture(["beige_wall_001", "painted_plaster_wall", "plastered_wall_04", "white_plaster_02"])
-linen_mat = scanned_material("linen", LINEN, tint=(0.93, 0.9, 0.85), scale=3.2, rough=0.9)
-knit_mat = scanned_material("knit", KNIT, tint=(0.86, 0.78, 0.66), scale=2.4, rough=0.95)
+linen_mat = scanned_material("linen", LINEN, tint=(1.0, 0.93, 0.82), scale=3.2, rough=0.9)
+knit_mat = scanned_material("knit", KNIT, tint=(1.0, 0.94, 0.84), scale=2.4, rough=0.95)
 velvet_mat = scanned_material("velvet", VELVET, tint=(0.42, 0.48, 0.4), scale=3.0, rough=0.8)
 wood_mat = scanned_material("wood", WOOD, tint=(0.75, 0.62, 0.5), scale=1.2, rough=0.55)
 wall_mat = scanned_material("wall", PLASTER, tint=(0.95, 0.9, 0.82), scale=0.6, rough=0.95)
@@ -437,7 +437,7 @@ throw = cloth_sheet("throw", (0.9, 0.65), (90, 66), (-0.5, -0.05, rest + 0.14), 
 rumple(throw, 0.02, 0.03, 3.0, 8, stretch=3.0)
 throw.data.materials.append(knit_mat)
 t_sol = throw.modifiers.new("thick", "SOLIDIFY")
-t_sol.thickness = 0.012
+t_sol.thickness = 0.007
 t_sub = throw.modifiers.new("smooth", "SUBSURF")
 t_sub.levels = t_sub.render_levels = 1
 bpy.ops.object.select_all(action="DESELECT")
@@ -544,13 +544,15 @@ c_lo, c_hi = bounds(cup)
 tea_mat = bpy.data.materials.new("tea")
 tea_mat.use_nodes = True
 tb = tea_mat.node_tree.nodes["Principled BSDF"]
-tb.inputs["Base Color"].default_value = (0.36, 0.12, 0.03, 1)
-tb.inputs["Roughness"].default_value = 0.03
-radius = min(c_hi.x - c_lo.x, c_hi.y - c_lo.y) / 2 * 0.82
+tb.inputs["Base Color"].default_value = (0.09, 0.025, 0.006, 1)
+tb.inputs["Roughness"].default_value = 0.02
+# The bowl, not the handle: the narrower side of the cup's footprint.
+radius = min(c_hi.x - c_lo.x, c_hi.y - c_lo.y) / 2 * 0.86
 bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=0.002, vertices=64,
                                     location=((c_lo.x + c_hi.x) / 2, (c_lo.y + c_hi.y) / 2, c_hi.z - (c_hi.z - c_lo.z) * 0.18))
 liquid = bpy.context.object
 liquid.data.materials.append(tea_mat)
+log('cup', [round(v, 3) for v in (c_hi - c_lo)], 'tea radius', round(radius, 3))
 
 # Pillows against the headboard, out of focus behind everything.
 pillows = import_model("throw_pillows_01")
@@ -561,6 +563,10 @@ if pillows:
         o.scale = [s * k for s in o.scale]
     bpy.context.view_layer.update()
     place(pillows, -0.05, HEAD_Y - 0.12, DUVET_TOP - 0.01)
+    # Quiet fabrics, so the eye stays on the book.
+    for o, m in zip(pillows, [velvet_mat, knit_mat]):
+        o.data.materials.clear()
+        o.data.materials.append(m)
 else:
     for x in (-0.38, 0.38):
         p = box("pillow", (0.62, 0.18, 0.42), (x, HEAD_Y - 0.08, 0.2), linen_mat, 0.08)
@@ -631,26 +637,26 @@ if sky_path:
     env = wn.nodes.new("ShaderNodeTexEnvironment")
     env.image = bpy.data.images.load(sky_path)
     wn.links.new(env.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = 0.6
+    bg.inputs[1].default_value = 0.3
 else:
     bg.inputs[0].default_value = (0.5, 0.45, 0.4, 1)
 
 # Morning sun through a window at the left: low, warm, and broken by the
 # window's bars into long soft stripes across the bed.
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 5.5
+sun.data.energy = 7
 sun.data.color = (1, 0.84, 0.64)
 sun.data.angle = math.radians(1.2)
 sun.rotation_euler = (math.radians(58), 0, math.radians(-62))
 col.objects.link(sun)
 to_sun = sun.matrix_world.to_quaternion() @ Vector((0, 0, 1))
 frame_mat = plain("window frame", (0.2, 0.2, 0.2))
-win_c = Vector((0.05, 0.0, DUVET_TOP)) + to_sun * 2.2
+win_c = Vector((0.05, -0.05, DUVET_TOP)) + to_sun * 1.3
 from mathutils import Matrix  # noqa: E402
 
 basis = to_sun.to_track_quat("Z", "Y").to_matrix()
 bars = []
-for kind, off, size in [("v", -0.55, (0.05, 1.6)), ("v", 0.0, (0.05, 1.6)), ("v", 0.55, (0.05, 1.6)), ("h", 0.15, (1.6, 0.05))]:
+for kind, off, size in [("v", -0.42, (0.08, 1.6)), ("v", 0.02, (0.08, 1.6)), ("v", 0.46, (0.08, 1.6)), ("h", 0.12, (1.6, 0.08))]:
     p = win_c + basis @ (Vector((off, 0, 0)) if kind == "v" else Vector((0, off, 0)))
     bar = box("window bar", (size[0], size[1], 0.04), p, frame_mat, 0)
     bar.rotation_euler = basis.to_euler()
@@ -658,9 +664,9 @@ for kind, off, size in [("v", -0.55, (0.05, 1.6)), ("v", 0.0, (0.05, 1.6)), ("v"
     bars.append(bar)
 # A soft fill from the window, so the shade side is not black.
 fill = bpy.data.objects.new("window glow", bpy.data.lights.new("window glow", "AREA"))
-fill.data.energy = 60
+fill.data.energy = 25
 fill.data.size = 1.6
-fill.data.color = (0.92, 0.95, 1)
+fill.data.color = (1, 0.93, 0.84)
 fill.location = Vector((-1.6, -0.3, 0.9))
 fill.rotation_euler = (Vector((0, 0, 0.05)) - fill.location).to_track_quat("-Z", "Y").to_euler()
 col.objects.link(fill)
