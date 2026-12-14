@@ -578,8 +578,14 @@ if not saucer:
     saucer = [lathe("saucer", [(0.0, 0.0), (0.05, 0.0), (0.07, 0.008), (0.075, 0.014), (0.072, 0.015), (0.06, 0.009), (0.0, 0.007)], porcelain)]
 bpy.context.view_layer.update()
 place(saucer, TRAY_AT.x + 0.01, TRAY_AT.y + 0.02, plate_top - 0.012)
-s_top = bounds(saucer)[1].z
-place(cup, TRAY_AT.x + 0.01, TRAY_AT.y + 0.02, s_top - 0.006, math.radians(40))
+# The cup's foot sits in the saucer's well: find that surface by looking down at it.
+bpy.context.view_layer.update()
+s_lo, s_hi = bounds(saucer)
+sx, sy = (s_lo.x + s_hi.x) / 2, (s_lo.y + s_hi.y) / 2
+hit, where, *_ = scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector((sx, sy, s_hi.z + 0.2)), Vector((0, 0, -1)))
+well = where.z if hit else s_lo.z + 0.004
+log("saucer well", round(well - s_lo.z, 4), "rim", round(s_hi.z - s_lo.z, 4))
+place(cup, sx, sy, well + 0.0005, math.radians(40))
 c_lo, c_hi = bounds(cup)
 # Tea, a little below the rim: amber, clear enough to catch the light.
 tea_mat = bpy.data.materials.new("tea")
