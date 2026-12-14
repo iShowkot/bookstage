@@ -740,7 +740,7 @@ VIEWS = {
     # Straight down: the flat lay, book and tea and the throw's edge.
     "above": (centre + Vector((0.1, 0.06, 0.86)), centre + Vector((0.1, 0.06, 0.0)), 50, 8.0),
 }
-pos, look, lens, fstop = VIEWS[SHOT]
+pos, look, lens, fstop = VIEWS.get(SHOT, VIEWS["close"])
 cam.location = pos
 up = "Y"
 cam.rotation_euler = (look - pos).to_track_quat("-Z", up).to_euler()
@@ -799,6 +799,33 @@ def render(name, fmt="JPEG", alpha=False, samples=None):
 
 
 # 1. The finished photograph, with the sample book in it.
+# Composition study: the same bed seen several ways, small, to choose from.
+VARIANTS = [
+    # name, camera, looks at (both from the book's centre), lens, aperture
+    ("A hero centred", (0.03, -0.34, 0.3), (0.02, 0.03, 0.0), 50, 4.0),
+    ("B diagonal thirds", (0.1, -0.44, 0.36), (0.09, 0.1, 0.0), 60, 4.0),
+    ("C low and close", (0.04, -0.4, 0.15), (0.03, 0.06, 0.02), 50, 4.0),
+    ("D portrait tight", (0.02, -0.56, 0.46), (0.01, 0.02, 0.0), 85, 4.5),
+    ("E flat lay centred", (0.03, 0.04, 0.6), (0.03, 0.04, 0.0), 50, 8.0),
+    ("F flat lay thirds", (0.09, 0.08, 0.72), (0.09, 0.08, 0.0), 50, 8.0),
+]
+if SHOT == "variants":
+    scene.cycles.samples = 64
+    for i, (label, at, aim, mm, fs) in enumerate(VARIANTS):
+        p, l = centre + Vector(at), centre + Vector(aim)
+        cam.location = p
+        cam.rotation_euler = Euler((0, 0, 0), "XYZ") if at[2] > 0.55 and abs(at[1] - aim[1]) < 0.01 else (l - p).to_track_quat("-Z", "Y").to_euler()
+        cam.data.lens = mm
+        cam.data.dof.focus_distance = (centre - p).length
+        cam.data.dof.aperture_fstop = fs
+        bpy.context.view_layer.update()
+        pts = [world_to_camera_view(scene, cam, hero.matrix_world @ Vector(c)) for c in hero.bound_box]
+        log("variant", label, "book x", round(min(q.x for q in pts), 2), round(max(q.x for q in pts), 2), "y", round(min(q.y for q in pts), 2), round(max(q.y for q in pts), 2))
+        scene.render.filepath = os.path.join(OUT, f"bed-var-{i}.jpg")
+        scene.render.image_settings.file_format = "JPEG"
+        bpy.ops.render.render(write_still=True)
+    sys.exit(0)
+
 render(f"{NAME}.jpg")
 
 if LAYERS:
