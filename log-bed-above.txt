@@ -10,4 +10,6 @@ SHOT throw_pillows_01 parts: throw_pillows_01_pillow01, throw_pillows_01_pillow0
 SHOT potted_plant_02 parts: potted_plant_02_dirt, potted_plant_02_leaves, potted_plant_02_pot
 SHOT wooden_candlestick parts: wooden_candlestick
 SHOT hdri comfy_cafe
+SHOT frame book x 0.12 0.47 y 0.21 0.59
+SHOT frame cup x 0.58 0.97 y 0.66 0.99
 SHOT rendered bed-above.jpg
