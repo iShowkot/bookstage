@@ -436,7 +436,7 @@ async function enterShot(id) {
   if (entry.scene !== lastPhotoScene) {
     lastPhotoScene = entry.scene;
     const fall = PHOTO_SCENES.find((x) => x.id === entry.scene)?.effect;
-    if (fall && state.effect !== 'none') state.effect = fall;
+    if (fall) state.effect = fall;
   }
   lastAngle[entry.scene] = id;
   stage.controls.autoRotate = false;
@@ -1176,7 +1176,7 @@ async function renderTile(id, kind) {
 // After the cover the writer lands in one place and flips to the next, like
 // photos. The strongest and most different places come first, so a few
 // flips show the range. Their own photo is the last stop, once they have one.
-const ORDER = ['grass', 'steps', 'cafe', 'shelf', 'desk', 'pier', 'nook', 'lakeside', 'reading', 'studio', 'garden', 'restaurant', 'lounge', 'park', 'waterfront', 'floating', 'store'];
+const ORDER = ['grass', 'bed', 'steps', 'cafe', 'shelf', 'desk', 'pier', 'nook', 'lakeside', 'reading', 'studio', 'garden', 'restaurant', 'lounge', 'park', 'waterfront', 'floating', 'store'];
 let currentPlace = null;
 let shotsReady = null;
 const sequence = () => {

@@ -57,6 +57,7 @@ export default {
   angleAbove: 'ওপর থেকে',
   sceneGrass: 'ঘাসের মাঝে',
   sceneSteps: 'পাথরের সিঁড়িতে',
+  sceneBed: 'সকালের বিছানায়',
   angleWide: 'দূর থেকে',
   effectLabel: 'বাতাসে',
   effectTune: 'পরিমাণ ও বাতাস',

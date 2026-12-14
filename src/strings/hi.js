@@ -57,6 +57,7 @@ export default {
   angleAbove: 'ऊपर से',
   sceneGrass: 'घास में',
   sceneSteps: 'पत्थर की सीढ़ियों पर',
+  sceneBed: 'सुबह बिस्तर पर',
   angleWide: 'दूर से',
   effectLabel: 'हवा में',
   effectTune: 'मात्रा और हवा',

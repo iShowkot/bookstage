@@ -57,6 +57,7 @@ export default {
   angleAbove: 'From above',
   sceneGrass: 'In the grass',
   sceneSteps: 'On the stone steps',
+  sceneBed: 'Morning in bed',
   angleWide: 'Wide',
   effectLabel: 'In the air',
   effectTune: 'Amount and wind',

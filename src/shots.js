@@ -26,6 +26,7 @@ export const SHOTS = [
   { id: 'grass-flat', scene: 'grass', angle: 'above', density: 0.45, dof: { fstop: 4, lens: 50 } },
   { id: 'steps-standing', scene: 'steps', angle: 'close', density: 0.5, dof: { fstop: 2, lens: 70 } },
   { id: 'steps-wide', scene: 'steps', angle: 'wide', density: 1, dof: { fstop: 4, lens: 40 } },
+  { id: 'bed-above', scene: 'bed', angle: 'above', density: 0.6, dof: { fstop: 8, lens: 50 } },
 ];
 // Views the writer can turn by dragging: the camera walks round the book in
 // steps, each a full render (shots/scene.py, TURN). `sens`: degrees turned
@@ -53,6 +54,7 @@ export const PHOTO_SCENES = [
   // keeps the render's own colours, as stone and moss want.
   { id: 'grass', label: 'sceneGrass', tone: '#55683a', effect: 'petals', look: 'vivid' },
   { id: 'steps', label: 'sceneSteps', tone: '#7a6a52', effect: 'leaves', look: 'natural' },
+  { id: 'bed', label: 'sceneBed', tone: '#cdbb9c', effect: 'none', look: 'natural' },
 ];
 export const ANGLE_LABELS = { standing: 'angleStanding', close: 'angleClose', above: 'angleAbove', wide: 'angleWide' };
 export const shotsOf = (scene) => SHOTS.filter((x) => x.scene === scene);
