@@ -372,6 +372,8 @@ def cloth_sheet(name, size, grid, loc, rot=(0, 0, 0), mass=0.3, bend=0.4, frames
     mod.collision_settings.collision_quality = 3
     mod.point_cache.frame_start = 1
     mod.point_cache.frame_end = frames
+    if os.environ.get("FRAMING"):
+        frames = 2  # framing check only
     for f in range(1, frames + 1):
         scene.frame_set(f)
     bpy.context.view_layer.objects.active = ob
@@ -552,7 +554,7 @@ def lathe(name, profile, mat, segments=64):
 porcelain = plain("porcelain", (0.9, 0.88, 0.84), 0.12)
 
 # Tea on a carved wooden plate, to the right of the book.
-TRAY_AT = Vector((0.21, 0.07))
+TRAY_AT = Vector((0.15, 0.1))
 plate = import_model("carved_wooden_plate")
 if not plate:
     plate = [lathe("plate", [(0.0, 0.0), (0.12, 0.0), (0.14, 0.012), (0.135, 0.016), (0.11, 0.006), (0.0, 0.006)], wood_mat)]
@@ -720,9 +722,9 @@ centre = hero.matrix_world.translation.copy()
 VIEWS = {
     # where the camera sits, what it looks at, lens (mm), aperture
     # Sitting on the bed: the book, the tea beside it, pillows soft behind.
-    "close": (centre + Vector((0.05, -0.4, 0.33)), centre + Vector((0.035, 0.035, 0.0)), 50, 4.5),
+    "close": (centre + Vector((0.08, -0.6, 0.5)), centre + Vector((0.07, 0.07, 0.0)), 50, 4.5),
     # Straight down: the flat lay, book and tea and the throw's edge.
-    "above": (centre + Vector((0.05, 0.02, 0.7)), centre + Vector((0.05, 0.02, 0.0)), 50, 8.0),
+    "above": (centre + Vector((0.1, 0.06, 0.86)), centre + Vector((0.1, 0.06, 0.0)), 50, 8.0),
 }
 pos, look, lens, fstop = VIEWS[SHOT]
 cam.location = pos
@@ -735,6 +737,15 @@ cam.data.sensor_width = 36
 cam.data.dof.use_dof = True
 cam.data.dof.focus_distance = (centre - pos).length
 cam.data.dof.aperture_fstop = fstop
+from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
+
+scene.render.resolution_x, scene.render.resolution_y = 1440, 1800
+bpy.context.view_layer.update()
+for label, objs in (("book", [hero]), ("cup", cup)):
+    pts = [world_to_camera_view(scene, cam, o.matrix_world @ Vector(c)) for o in objs for c in o.bound_box]
+    log("frame", label, "x", round(min(p.x for p in pts), 2), round(max(p.x for p in pts), 2), "y", round(min(p.y for p in pts), 2), round(max(p.y for p in pts), 2))
+if os.environ.get("FRAMING"):
+    sys.exit(0)
 
 # ---------- render ----------
 scene.render.engine = "CYCLES"
