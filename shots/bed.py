@@ -738,7 +738,9 @@ VIEWS = {
     # Sitting on the bed: the book, the tea beside it, pillows soft behind.
     "close": (centre + Vector((0.08, -0.6, 0.5)), centre + Vector((0.07, 0.07, 0.0)), 50, 4.5),
     # Straight down: the flat lay, book and tea and the throw's edge.
-    "above": (centre + Vector((0.1, 0.06, 0.86)), centre + Vector((0.1, 0.06, 0.0)), 50, 8.0),
+    # Chosen from the composition study (E): straight down, the book centred,
+    # the throw's diagonal leading in, the carved plate as a quiet frame.
+    "above": (centre + Vector((0.03, 0.04, 0.6)), centre + Vector((0.03, 0.04, 0.0)), 50, 8.0),
 }
 pos, look, lens, fstop = VIEWS.get(SHOT, VIEWS["close"])
 cam.location = pos

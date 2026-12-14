@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shot: [variants]
+        shot: [above]
     env:
       SHOT: ${{ matrix.shot }}
       SCALE: ${{ github.event.inputs.scale || '100' }}
@@ -36,7 +36,7 @@ jobs:
         with:
           path: shots/cache
           key: shots-assets-v1
-      - run: (cd shots && python bed.py -- "$SHOT" "$( [ "$SHOT" = variants ] && echo 50 || echo "$SCALE")") 2>&1 | tee shots/out.log
+      - run: (cd shots && python bed.py -- "$SHOT" "$( [ "$SHOT" = variants ] && echo 50 || echo "$SCALE")" layers) 2>&1 | tee shots/out.log
       - name: Store the pictures
         if: always()
         run: |
