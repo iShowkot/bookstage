@@ -1,10 +1,11 @@
 SHOT texture rough_linen ['AO', 'Diffuse', 'Displacement', 'Mask', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
-SHOT texture knitted_fleece ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
+SHOT texture wool_boucle ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
 SHOT texture velour_velvet ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
 SHOT texture dark_wood ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
 SHOT texture beige_wall_001 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
 SHOT carved_wooden_plate parts: carved_wooden_plate
 SHOT tea_set_01 parts: tea_set_01_cup_small_01, tea_set_01_cup_small_02, tea_set_01_plate_large_circular_03, tea_set_01_plate_large_square_01, tea_set_01_saucer_circular_03, tea_set_01_saucer_circular_04, tea_set_01_sugar_cup_01, tea_set_01_sugar_cup_01_lid, tea_set_01_teapot_01, tea_set_01_teapot_01_lid
+SHOT cup [0.167, 0.171, 0.067] tea radius 0.072
 SHOT throw_pillows_01 parts: throw_pillows_01_pillow01, throw_pillows_01_pillow02
 SHOT potted_plant_02 parts: potted_plant_02_dirt, potted_plant_02_leaves, potted_plant_02_pot
 SHOT wooden_candlestick parts: wooden_candlestick
