@@ -1,0 +1,21 @@
+SHOT texture rough_linen ['AO', 'Diffuse', 'Displacement', 'Mask', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
+SHOT texture knitted_fleece ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
+SHOT texture velour_velvet ['AO', 'Diffuse', 'Displacement', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
+SHOT texture dark_wood ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
+SHOT texture beige_wall_001 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
+SHOT carved_wooden_plate parts: carved_wooden_plate
+SHOT tea_set_01 parts: tea_set_01_cup_small_01, tea_set_01_cup_small_02, tea_set_01_plate_large_circular_03, tea_set_01_plate_large_square_01, tea_set_01_saucer_circular_03, tea_set_01_saucer_circular_04, tea_set_01_sugar_cup_01, tea_set_01_sugar_cup_01_lid, tea_set_01_teapot_01, tea_set_01_teapot_01_lid
+SHOT saucer well 0.0041 rim 0.0177
+SHOT cup rim 0.0499 depth 0.0674 tea radius 0.0464
+SHOT throw_pillows_01 parts: throw_pillows_01_pillow01, throw_pillows_01_pillow02
+SHOT potted_plant_02 parts: potted_plant_02_dirt, potted_plant_02_leaves, potted_plant_02_pot
+SHOT wooden_candlestick parts: wooden_candlestick
+SHOT hdri comfy_cafe
+SHOT frame book x 0.11 0.53 y 0.26 0.56
+SHOT frame cup x 0.62 0.96 y 0.61 0.82
+SHOT variant A hero centred book x -0.01 0.73 y 0.12 0.66
+SHOT variant B diagonal thirds book x -0.27 0.49 y 0.05 0.55
+SHOT variant C low and close book x -0.12 0.69 y 0.16 0.51
+SHOT variant D portrait tight book x 0.05 0.79 y 0.16 0.7
+SHOT variant E flat lay centred book x 0.16 0.67 y 0.13 0.68
+SHOT variant F flat lay thirds book x 0.07 0.49 y 0.11 0.57
