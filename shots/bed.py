@@ -409,12 +409,12 @@ def rumple(ob, mounds, creases, scale, seed, stretch=2.2):
         # Creases: thin ridges where the noise crosses zero, stretched one way.
         c1 = 1 - abs(noise.noise(Vector((q.x * stretch, q.y, 1.7)) * 2.2))
         c2 = 1 - abs(noise.noise(Vector((q.x, q.y * stretch, 4.1)) * 2.6))
-        c = (c1 ** 6) * 0.65 + (c2 ** 6) * 0.45
+        c = (c1 ** 4) * 0.65 + (c2 ** 4) * 0.45
         v.co += v.normal * (m + c * creases)
     ob.data.update()
 
 
-rumple(duvet, 0.03, 0.022, 2.2, 3)
+rumple(duvet, 0.03, 0.016, 2.2, 3)
 
 # Where the book rests, its weight presses the duvet flat.
 BOOK_AT = Vector((-0.06, -0.12))
@@ -453,6 +453,27 @@ DUVET_TOP = rest + 0.001
 throw = cloth_sheet("throw", (0.9, 0.65), (90, 66), (-0.5, -0.05, rest + 0.14), rot=(0, 0, math.radians(62)),
                     mass=0.6, bend=0.8, frames=60, colliders=[duvet], crumple=0.04, seed=8, grow=0.1)
 rumple(throw, 0.02, 0.03, 3.0, 8, stretch=3.0)
+# A knitted edge rolls under a little rather than ending in a cut.
+bm = bmesh.new()
+bm.from_mesh(throw.data)
+bm.verts.ensure_lookup_table()
+ring = {v.index: 0 for v in bm.verts if v.is_boundary}
+front = list(ring)
+for d in range(1, 4):
+    nxt = []
+    for i in front:
+        for e in bm.verts[i].link_edges:
+            o = e.other_vert(bm.verts[i]).index
+            if o not in ring:
+                ring[o] = d
+                nxt.append(o)
+    front = nxt
+bm.normal_update()
+for i, d in ring.items():
+    v = bm.verts[i]
+    v.co -= v.normal * 0.006 * (1 - d / 4)
+bm.to_mesh(throw.data)
+bm.free()
 throw.data.materials.append(knit_mat)
 t_sol = throw.modifiers.new("thick", "SOLIDIFY")
 t_sol.thickness = 0.007
@@ -673,10 +694,12 @@ win_c = Vector((0.05, -0.05, DUVET_TOP)) + to_sun * 1.3
 from mathutils import Matrix  # noqa: E402
 
 basis = to_sun.to_track_quat("Z", "Y").to_matrix()
+# Each bar is placed between the sun and the spot on the bed its shadow
+# should cross: over the throw at the left, and between book and tea.
 bars = []
-for kind, off, size in [("v", -0.42, (0.08, 1.6)), ("v", 0.02, (0.08, 1.6)), ("v", 0.46, (0.08, 1.6)), ("h", 0.12, (1.6, 0.08))]:
-    p = win_c + basis @ (Vector((off, 0, 0)) if kind == "v" else Vector((0, off, 0)))
-    bar = box("window bar", (size[0], size[1], 0.04), p, frame_mat, 0)
+for gx, gy in [(-0.34, -0.06), (0.17, -0.2)]:
+    p = Vector((gx, gy, DUVET_TOP)) + to_sun * 0.9
+    bar = box("window bar", (0.07, 1.8, 0.04), p, frame_mat, 0)
     bar.rotation_euler = basis.to_euler()
     bar.visible_camera = False
     bars.append(bar)
@@ -697,9 +720,9 @@ centre = hero.matrix_world.translation.copy()
 VIEWS = {
     # where the camera sits, what it looks at, lens (mm), aperture
     # Sitting on the bed: the book, the tea beside it, pillows soft behind.
-    "close": (centre + Vector((0.1, -0.5, 0.36)), centre + Vector((0.07, 0.05, 0.0)), 50, 2.8),
+    "close": (centre + Vector((0.05, -0.4, 0.33)), centre + Vector((0.035, 0.035, 0.0)), 50, 4.5),
     # Straight down: the flat lay, book and tea and the throw's edge.
-    "above": (centre + Vector((0.08, -0.02, 0.95)), centre + Vector((0.08, 0.0, 0.0)), 50, 5.6),
+    "above": (centre + Vector((0.05, 0.02, 0.7)), centre + Vector((0.05, 0.02, 0.0)), 50, 8.0),
 }
 pos, look, lens, fstop = VIEWS[SHOT]
 cam.location = pos
