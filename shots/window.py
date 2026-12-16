@@ -323,9 +323,9 @@ SILL = (1.8, 0.34, 0.04)  # wide, deep, thick
 
 WOOD = first_texture(["painted_wood", "wood_table_001", "fine_grained_wood", "dark_wood"])
 PLASTER = first_texture(["painted_plaster_wall", "beige_wall_001", "plastered_wall_04", "white_plaster_02"])
-sill_mat = scanned_material("sill", WOOD, scale=1.6, rough=0.5, colour=(0.78, 0.74, 0.66))
-frame_paint = scanned_material("frame", WOOD, scale=2.2, rough=0.45, colour=(0.82, 0.8, 0.74))
-wall_mat = scanned_material("wall", PLASTER, scale=0.7, rough=0.95, colour=(0.72, 0.68, 0.6))
+sill_mat = scanned_material("sill", WOOD, scale=1.6, rough=0.5, colour=(0.5, 0.42, 0.33))
+frame_paint = scanned_material("frame", WOOD, scale=2.2, rough=0.45, colour=(0.62, 0.6, 0.55))
+wall_mat = scanned_material("wall", PLASTER, scale=0.7, rough=0.95, colour=(0.5, 0.46, 0.4))
 
 sill = box("sill", SILL, (0, GLASS_Y - SILL[1] / 2 + 0.03, -SILL[2] / 2), sill_mat, 0.006)
 apron = box("wall below", (3.0, 0.1, 1.0), (0, GLASS_Y - 0.02, -0.54), wall_mat, 0)
@@ -577,20 +577,20 @@ if sky_path:
     tint.inputs["B"].default_value = (0.86, 0.93, 1.0, 1)
     wn.links.new(hsv.outputs["Color"], tint.inputs["A"])
     wn.links.new(tint.outputs["Result"], bg.inputs[0])
-    bg.inputs[1].default_value = 1.4
+    bg.inputs[1].default_value = 0.45
 else:
     bg.inputs[0].default_value = (0.5, 0.55, 0.6, 1)
 
 # No sun on a rainy day: the "sun" here is weak and soft, from the window.
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 0.4
+sun.data.energy = 0.15
 sun.data.color = (0.9, 0.95, 1)
 sun.data.angle = math.radians(25)
 sun.rotation_euler = (math.radians(-55), 0, math.radians(10))
 col.objects.link(sun)
 # The grey daylight comes in through the whole window.
 fill = bpy.data.objects.new("window", bpy.data.lights.new("window", "AREA"))
-fill.data.energy = 70
+fill.data.energy = 18
 fill.data.shape = "RECTANGLE"
 fill.data.size = 1.6
 fill.data.size_y = 1.1
@@ -601,7 +601,7 @@ fill.visible_camera = False
 col.objects.link(fill)
 # A lamp somewhere in the room behind, warm on the near side of things.
 lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "POINT"))
-lamp.data.energy = 25
+lamp.data.energy = 18
 lamp.data.color = (1.0, 0.7, 0.4)
 lamp.data.shadow_soft_size = 0.15
 lamp.location = Vector((0.9, -1.1, 0.55))
@@ -654,7 +654,7 @@ try:
     scene.view_settings.look = "AgX - Medium High Contrast"
 except Exception as e:  # noqa: BLE001
     log("look not set:", e)
-scene.view_settings.exposure = 0.6
+scene.view_settings.exposure = 0.0
 os.makedirs(OUT, exist_ok=True)
 scene.cycles.transparent_max_bounces = 24
 EXPOSURE = scene.view_settings.exposure
