@@ -1,0 +1,14 @@
+SHOT texture wood_table_001 ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
+SHOT texture wood_floor_deck ['AO', 'Diffuse', 'Displacement', 'Rough', 'arm', 'nor_dx', 'nor_gl']
+SHOT texture rough_linen ['AO', 'Diffuse', 'Displacement', 'Mask', 'Metal', 'Rough', 'anisotropy_rotation', 'anisotropy_strength', 'arm', 'nor_dx', 'nor_gl', 'spec_ior']
+SHOT tea_set_01 parts: tea_set_01_cup_small_01, tea_set_01_cup_small_02, tea_set_01_plate_large_circular_03, tea_set_01_plate_large_square_01, tea_set_01_saucer_circular_03, tea_set_01_saucer_circular_04, tea_set_01_sugar_cup_01, tea_set_01_sugar_cup_01_lid, tea_set_01_teapot_01, tea_set_01_teapot_01_lid
+SHOT croissant parts: croissant
+SHOT hdri comfy_cafe
+SHOT frame book x 0.01 0.68 y 0.17 0.6
+SHOT frame cup x 0.71 1.2 y 0.53 0.82
+SHOT variant A seated, centred book x 0.21 0.82 y 0.2 0.61
+SHOT variant B seated, coffee beside book x -0.05 0.66 y 0.16 0.59
+SHOT variant C low, café behind book x 0.06 0.78 y 0.21 0.46
+SHOT variant D tight portrait book x 0.17 0.91 y 0.18 0.68
+SHOT variant E flat lay centred book x 0.12 0.65 y 0.1 0.66
+SHOT variant F three-quarter high book x -0.0 0.75 y 0.18 0.66
