@@ -4,7 +4,7 @@ name: Shots
 on:
   push:
     branches: [shots]
-    paths: ['shots/**', '!shots/steps.py', '!shots/turn.txt', '!shots/bed.py', '.github/workflows/shots.yml']
+    paths: ['shots/**', '!shots/steps.py', '!shots/turn.txt', '!shots/bed.py', '!shots/cafe.py', '.github/workflows/shots.yml']
   workflow_dispatch:
     inputs:
       scale:
